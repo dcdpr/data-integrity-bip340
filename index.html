@@ -431,25 +431,9 @@ Proof Serialization algorithm of the cryptosuite produces.
           </p>
 
           <pre class="example nohighlight"
-            title="An BIP340 schnorr signature expressed as a
-              DataIntegrityProof">
-{
-  "@context": [
-    {"myWebsite": "https://vocabulary.example/myWebsite"},
-    "https://www.w3.org/ns/credentials/v2"
-  ],
-  "myWebsite": "https://hello.world.example/",
-  "proof": {
-    "type": "DataIntegrityProof",
-    "cryptosuite": "bip340-jcs-2024",
-    "verificationMethod": "did:btc1:k1q2ddta4gt5n7u6d3xwhdyua57t6awrk55ut82qvurfm0qnrxx5nw7vnsy65#initialKey",
-    "proofPurpose": "assertionMethod",
-    "proofValue": "zsxM9je5iKynKyN6rRPi9QjTWpG6inJ1umwGfnCo4fiu4MqYf46PLd4TE2wVZvdZegDuC6xL6n3Kj8S1PbC8tmTm"
-  }
-}
-
-TODO: Make example a valid proof. Currently it is a realy proof, but not over that content
-          </pre>
+            title="A BIP340 Schnorr signature expressed as a DataIntegrityProof"
+            data-include="TestVectors/bip340-jcs-2025/signedJCS.json"
+            data-include-format="text"></pre>
 
         </section>
 
