@@ -1,17 +1,5 @@
 [
   {
-    "reason": "Nine links to the Add Proof Set/Chain algorithm use the path /chain. The correct link is https://www.w3.org/TR/vc-data-integrity/#add-proof-set-chain. Correction: change the 9 links in index.html.",
-    "observed": {
-      "LINK:https://www.w3.org/TR/vc-data-integrity/chain#add-proof-set/chain": "path"
-    }
-  },
-  {
-    "reason": "CID 1.0 has no id multikey. The section id is Multikey, and fragments are case-sensitive. Correction: link to #Multikey.",
-    "observed": {
-      "LINK:https://www.w3.org/TR/cid-1.0/#multikey": "fragment"
-    }
-  },
-  {
     "reason": "The JCS key pair example uses member names with no quotes, and its keys are Ed25519 values (z6Mk). Correction: replace the inline example with an include of TestVectors/keyPair.json.",
     "observed": {
       "EXAMPLE:Private and Public keys for Signature": "Expecting property name enclosed in double quotes"
