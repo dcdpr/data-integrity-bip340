@@ -1,0 +1,21 @@
+{
+  "note": "Negative test vectors. A conforming verifier must not return verified: true for a vector with the expected result reject. The error type of each entry is pending until the specification maps each failure to an error type.",
+  "vectors": [
+    {
+      "id": "proofValueBase64url.jcs",
+      "file": "proofValueBase64url.jcs.json",
+      "cryptosuite": "bip340-jcs-2025",
+      "description": "signedJCS.json with proof.proofValue as base64url-no-pad Multibase text (header u) of the same 64 signature bytes",
+      "expected": "reject",
+      "errorType": "pending"
+    },
+    {
+      "id": "proofValueBase64url.rdfc",
+      "file": "proofValueBase64url.rdfc.json",
+      "cryptosuite": "bip340-rdfc-2025",
+      "description": "signedDataInt.json with proof.proofValue as base64url-no-pad Multibase text (header u) of the same 64 signature bytes",
+      "expected": "reject",
+      "errorType": "pending"
+    }
+  ]
+}
