@@ -42,26 +42,32 @@
             date: "2026-12-16"
           },
           MULTIBASE: {
-            title: "Multibase",
-            href: "https://datatracker.ietf.org/doc/html/draft-multiformats-multibase-01",
+            authors: ["Juan Benet", "Manu Sporny"],
+            title: "The Multibase Data Format",
+            publisher: "IETF",
+            status: "Internet-Draft draft-multiformats-multibase-08 (expired 2024-02-21)",
+            date: "2023-08-20",
+            href: "https://datatracker.ietf.org/doc/html/draft-multiformats-multibase-08"
           },
           MULTICODEC: {
-            title: "Multicodec",
-            href: "https://github.com/multiformats/multicodec/",
+            title: "Multicodec table (table.csv)",
+            publisher: "Multiformats",
+            date: "2026-12-17",
+            href: "https://github.com/multiformats/multicodec/blob/7765808ce7d3c6a3d1eb11e549a579a506dafe0a/table.csv"
           },
           BIP340: {
             authors: ["Pieter Wuille", "Jonas Nick", "Tim Ruffing"],
             title: "Schnorr Signatures for secp256k1",
             publisher: "Bitcoin Improvement Proposal",
             date: "2020-01-19",
-            href: "https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki"
+            href: "https://github.com/bitcoin/bips/blob/2885f13d3f37890e328683166dbcbc60b488d13a/bip-0340.mediawiki"
           },
           BIP327: {
             authors: ["Jonas Nick", "Tim Ruffing", "Elliott Jin"],
             title: "MuSig2 for BIP340-compatible Multi-Signatures",
             publisher: "Bitcoin Improvement Proposal",
             date: "2022-03-22",
-            href: "https://github.com/bitcoin/bips/blob/master/bip-0327.mediawiki"
+            href: "https://github.com/bitcoin/bips/blob/8d36efb3e056bce8ad90fa2e792645ac764e979e/bip-0327.mediawiki"
           },
           BIP445: {
             authors: ["Sivaram Dhakshinamoorthy"],
@@ -261,10 +267,15 @@ with the two-byte prefix `0xe701` (the varint expression of `0xe7`) followed by 
 33-byte public key data. The resulting 35-byte value MUST then be encoded 
 using the base-58-btc alphabet, according to <a data-cite="cid#multibase-0">
 Section 2.4 Multibase</a> of the [[[CID]]] specification, and then prepended with 
-the base-58-btc Multibase header (z). Any other encoding MUST NOT be allowed.
+the base-58-btc Multibase header (z) [[?MULTIBASE]]. Any other encoding MUST NOT be allowed.
 The 33-byte public key data MUST be a compressed secp256k1 public key, whose
 first byte is `0x02` or `0x03`. If the first byte has any other value, proof
 verification MUST fail.
+The code `0xe7` is the `secp256k1-pub` entry of the multicodec table [[MULTICODEC]].
+The <a data-cite="cid#Multikey">Multikey</a> section of [[[CID]]] lets other
+specifications define more Multikey header values. This specification defines
+the header `0xe701` in this way. The multicodec table gives the code `0xe7` the
+status "draft".
 
 
           </p>
@@ -325,6 +336,9 @@ The resulting 34-byte value MUST then be encoded using the base-58-btc alphabet,
 according to <a data-cite="cid#multibase-0">Section 2.4 Multibase</a> of the [[[CID]]] 
 specification, and then prepended with the base-58-btc Multibase header (z).
 Any other encoding MUST NOT be allowed.
+The code `0x1301` is the `secp256k1-priv` entry of [[MULTICODEC]], also with the
+status "draft". This specification defines the header `0x8126` in the same way
+as the header `0xe701`.
 
           <p class="advisement">
 Developers are advised to prevent accidental publication of a representation of
