@@ -31,10 +31,12 @@ jobs:
       - name: Install the pinned ReSpec
         run: npm ci --prefix tools/spec --ignore-scripts --no-audit --no-fund
       - name: Render index.html, halt on each error and each warning
-        # This step needs the network: ReSpec still loads common.js, xref and specref from
-        # remote hosts. A static build with pinned scripts is future work.
+        # This step needs the network: ReSpec reads the cross-reference and reference
+        # data (xref, specref) from remote hosts while it renders.
         env:
           PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
         run: npx --prefix tools/spec respec --use-local --localhost --disable-sandbox -e -w -t 120 index.html "$RUNNER_TEMP/index.html"
       - name: Check the links of the rendered document
         run: python -I -B tools/spec/check_links.py --html "$RUNNER_TEMP/index.html" --expected tools/spec/expected-failures.json
+      - name: Make the static site, fail on a remote script that is not allowed
+        run: python -I -B tools/spec/build_site.py --html "$RUNNER_TEMP/index.html" --out "$RUNNER_TEMP/site"

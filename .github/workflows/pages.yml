@@ -1,0 +1,57 @@
+# Deploy of the specification to GitHub Pages. Each push to main renders index.html
+# with the pinned ReSpec, makes the static site, and publishes it. The repository
+# setting "Pages > Build and deployment > Source" must be "GitHub Actions".
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the pinned ReSpec
+        run: npm ci --prefix tools/spec --ignore-scripts --no-audit --no-fund
+      - name: Render index.html, halt on each error and each warning
+        env:
+          PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
+        run: npx --prefix tools/spec respec --use-local --localhost --disable-sandbox -e -w -t 120 index.html "$RUNNER_TEMP/index.html"
+      - name: Make the static site
+        run: python -I -B tools/spec/build_site.py --html "$RUNNER_TEMP/index.html" --out "$RUNNER_TEMP/site"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/site
+
+  # Only this job can publish. It runs no code of the repository.
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
