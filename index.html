@@ -91,6 +91,14 @@
         alternateFormats: [ {uri: "diff-20111214.html", label: "diff to previous version"} ],
         */
         localBiblio: {
+          "VC-DATA-INTEGRITY-1.1": {
+            title: "Verifiable Credential Data Integrity 1.1",
+            href: "https://www.w3.org/TR/2026/WD-vc-data-integrity-1.1-20261116/",
+            authors: ["Manu Sporny", "Ted Thibodeau Jr", "Ivan Herman", "Dave Longley", "Greg Bernstein"],
+            status: "W3C Working Draft",
+            publisher: "W3C",
+            date: "2026-11-16"
+          },
           MULTIBASE: {
             title: "Multibase",
             href: "https://datatracker.ietf.org/doc/html/draft-multiformats-multibase-01",
@@ -237,9 +245,9 @@ removed before the transition to W3C Proposed Recommendation.
     <section>
       <h2>Introduction</h2>
       <p>
-This specification defines a cryptographic suite for the purpose of creating,
-verifying proofs for Schnorr signatures over secp256k1 as defined in [[BIP340]] in conformance with the
-Data Integrity [[VC-DATA-INTEGRITY]] specification. 
+This specification defines two cryptographic suites for the purpose of creating
+and verifying proofs for Schnorr signatures over secp256k1 as defined in [[BIP340]] in conformance with the
+Data Integrity [[VC-DATA-INTEGRITY]] specification.
 
 <!-- The approach is
 accepted by the U.S. National Institute of Standards in the latest [[FIPS-186-5]]
@@ -249,8 +257,12 @@ using cryptography to secure digital information. -->
       <p>
 The suites described in this specification use the RDF Dataset Canonicalization
 Algorithm [[RDF-CANON]] or the JSON Canonicalization Scheme [[RFC8785]] to
-transform an input document into its canonical form. The canonical
-representation is then hashed and signed with a detached signature algorithm.
+transform an input document into its canonical form. Each suite also
+canonicalizes the proof configuration. It hashes each canonical result with
+SHA-256 and joins the two hashes, with the proof configuration hash first. It
+then hashes the 64-byte join with SHA-256 and signs the final 32-byte hash with
+a detached BIP340 signature. Sections [[[#bip340-cryptosuites]]] and
+[[[#bip340-jcs-2025]]] give the exact steps.
       </p>
 
       <section id="terminology">
@@ -444,8 +456,13 @@ Proof Serialization algorithm of the cryptosuite produces.
       <h2>Algorithms</h2>
 
       <p>
-The following section describes multiple Data Integrity cryptographic suites
-that use the Schnorr Signature for secp256k1 Algorithm [[BIP340]].
+The following section describes two Data Integrity cryptographic suites
+that use the Schnorr Signature for secp256k1 Algorithm [[BIP340]]. The
+`bip340-rdfc-2025` suite uses the algorithms of the
+<a data-cite="VC-DATA-INTEGRITY-1.1#CryptosuiteCommonAlgorithms">Cryptosuite
+Common Algorithms</a> section of [[[VC-DATA-INTEGRITY-1.1]]]. This
+specification sets the parameters of those algorithms. The `bip340-jcs-2025`
+suite has its own algorithms in Section [[[#bip340-jcs-2025]]].
       </p>
 
       <section>
@@ -471,12 +488,20 @@ If |options|.|type| does not equal `DataIntegrityProof`, return |cryptosuite|.
 If |options|.|cryptosuite| is `bip340-rdfc-2025`:
             <ol class="algorithm">
               <li>
-Set |cryptosuite|.|createProof| to the algorithm in Section
-[[[#create-proof-bip340-rdfc-2025]]].
+Set the values of the parameters |canonScheme|, |hashName|, |sigFunc|,
+|verifyFunc|, and |proofEncoding| to the values that
+Section [[[#bip340-cryptosuites]]] gives for the value of
+|options|.|cryptosuite|.
               </li>
               <li>
-Set |cryptosuite|.|verifyProof| to the algorithm in Section
-[[[#verify-proof-bip340-rdfc-2025]]].
+Set |cryptosuite|.|createProof| to the
+<a data-cite="VC-DATA-INTEGRITY-1.1#create-proof">Create Proof</a> algorithm
+of [[VC-DATA-INTEGRITY-1.1]], with the above parameters.
+              </li>
+              <li>
+Set |cryptosuite|.|verifyProof| to the
+<a data-cite="VC-DATA-INTEGRITY-1.1#verify-proof-0">Verify Proof</a> algorithm
+of [[VC-DATA-INTEGRITY-1.1]], with the above parameters.
               </li>
             </ol>
           </li>
@@ -500,15 +525,169 @@ Return |cryptosuite|.
 
       </section>
 
+      <section id="bip340-cryptosuites">
+        <h3>BIP340 Cryptosuites</h3>
+
+        <p>
+The `bip340-rdfc-2025` cryptosuite uses the
+<a data-cite="VC-DATA-INTEGRITY-1.1#CryptosuiteCommonAlgorithms">Cryptosuite
+Common Algorithms</a> of [[VC-DATA-INTEGRITY-1.1]]: Create Proof, Verify Proof,
+and the common functions Hashing, Proof Configuration, Transformation, Proof
+Serialization, and Proof Verification. The table below gives the parameters
+of those algorithms for each cryptosuite that uses them. The cryptosuite
+identifier that the algorithms take is the value in the first column.
+        </p>
+
+        <table class="simple" id="bip340-parameters">
+          <caption>Parameters of the BIP340 cryptosuites</caption>
+          <thead>
+            <tr>
+              <th>Cryptosuite</th>
+              <th>|canonScheme|</th>
+              <th>|hashName|</th>
+              <th>|sigFunc|</th>
+              <th>|verifyFunc|</th>
+              <th>|proofEncoding|</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>`bip340-rdfc-2025`</td>
+              <td>`rdfc`</td>
+              <td>`SHA-256`</td>
+              <td>Section [[[#signature-function]]]</td>
+              <td>Section [[[#verification-function]]]</td>
+              <td>`base58`</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p>
+With these parameters, the
+<a data-cite="VC-DATA-INTEGRITY-1.1#HashingAlg">Hashing</a> algorithm applies
+SHA-256 [[RFC6234]] to the UTF-8 encoding of the canonical proof configuration
+and to the UTF-8 encoding of the transformed document. It returns the 64-byte
+hash data (|hashData|): the hash of the canonical proof configuration
+followed by the hash of the transformed document. The signature function and
+the verification function apply SHA-256 to |hashData| one more time. The
+32-byte result is the message that [[BIP340]] signs and verifies.
+        </p>
+
+        <p class="note" title="The reason for the last SHA-256 step">
+A 32-byte message works with each BIP340 signing interface. The first text of
+[[BIP340]] defined only 32-byte messages. BIP340 permits messages of other
+sizes since April 2023, but not every library accepts them. The last SHA-256
+step is a part of the two cryptosuites: without it, the signed bytes are
+different, and the proof does not verify.
+        </p>
+
+        <section id="signature-function">
+          <h4>Signature Function</h4>
+
+          <p>
+The <a data-cite="VC-DATA-INTEGRITY-1.1#ProofSerializationAlg">Proof
+Serialization</a> algorithm applies the signature function (|sigFunc|). The
+inputs are the hash data (|hashData|) and the secret key bytes
+(|privateKeyBytes|) of the verification method. The output is the proof bytes
+(|proofBytes|).
+          </p>
+
+          <ol class="algorithm">
+            <li>
+Let `m` be the result of applying the SHA-256 (SHA-2 with 256-bit output)
+cryptographic hashing algorithm [[RFC6234]] to |hashData|. `m` will be exactly
+32 bytes in size.
+            </li>
+            <li>
+Let |proofBytes| be the output of the BIP340 Sign algorithm [[BIP340]] with
+the secret key `sk` = |privateKeyBytes|, the message `m` (with no further
+hashing or encoding), and the auxiliary random data `a`. |proofBytes| will be
+exactly 64 bytes in size.
+            </li>
+            <li>
+Return |proofBytes|.
+            </li>
+          </ol>
+
+          <p class="note">
+Some signing interfaces apply SHA-256 to their input before the BIP340 Sign
+algorithm. An implementation with such an interface gives it |hashData| and
+does not do step 1 a second time, so that the message is still `m`.
+          </p>
+        </section>
+
+        <section id="verification-function">
+          <h4>Verification Function</h4>
+
+          <p>
+The <a data-cite="VC-DATA-INTEGRITY-1.1#ProofVerificationAlg">Proof
+Verification</a> algorithm applies the verification function (|verifyFunc|).
+The inputs are the hash data (|hashData|), the proof bytes (|proofBytes|),
+and the public key bytes (|publicKeyBytes|) of the verification method. The
+output is a boolean value (|verificationResult|).
+          </p>
+
+          <ol class="algorithm">
+            <li>
+Let `pk` be the 32-byte X coordinate of the secp256k1 public key that
+|publicKeyBytes| specifies. For the 33-byte public key data of a Multikey
+(Section [[[#multikey]]]), `pk` is the last 32 bytes.
+            </li>
+            <li>
+Let `m` be the result of applying the SHA-256 (SHA-2 with 256-bit output)
+cryptographic hashing algorithm [[RFC6234]] to |hashData|. `m` will be exactly
+32 bytes in size.
+            </li>
+            <li>
+Let |verificationResult| be the output of the BIP340 Verify algorithm
+[[BIP340]] with the public key `pk`, the message `m`, and the signature
+`sig` = |proofBytes|.
+            </li>
+            <li>
+Return |verificationResult|.
+            </li>
+          </ol>
+        </section>
+
+        <section id="proof-configuration-context">
+          <h4>The `@context` Member of the Proof Configuration</h4>
+
+          <p>
+The <a data-cite="VC-DATA-INTEGRITY-1.1#ProofConfigurationAlg">Proof
+Configuration</a> algorithm sets |proofConfig|.`@context` to
+|unsecuredDocument|.`@context`. For the `bip340-rdfc-2025` cryptosuite,
+the algorithm takes these inputs:
+          </p>
+
+          <ul>
+            <li>
+In Create Proof, |unsecuredDocument| is the input document, and the proof
+options are |options|.
+            </li>
+            <li>
+In Verify Proof, |unsecuredDocument| is the secured document with the `proof`
+value removed, and the proof options are |proofOptions|.
+            </li>
+          </ul>
+
+          <p>
+If |unsecuredDocument| has no `@context` member, the step MUST remove the
+`@context` member from |proofConfig|, if one is present. The proof
+configuration then has no `@context` member.
+          </p>
+        </section>
+      </section>
+
       <section>
         <h3>bip340-rdfc-2025</h3>
 
         <p>
-The `bip340-rdfc-2025` cryptographic suite takes an input document, canonicalizes
-the document using the RDF Dataset Canonicalization algorithm [[RDF-CANON]], and then
-cryptographically hashes and signs the output
-resulting in the production of a data integrity proof. The algorithms in this
-section also include the verification of such a data integrity proof.
+The `bip340-rdfc-2025` cryptographic suite takes an input document and
+canonicalizes the document and the proof configuration with the RDF Dataset
+Canonicalization algorithm [[RDF-CANON]]. It hashes the two canonical results
+with SHA-256, and the signature function hashes the join of the two hashes and
+signs the result with BIP340 to produce a data integrity proof.
+Section [[[#bip340-cryptosuites]]] gives the parameters and the two functions.
         </p>
 
         <p class="advisement">
@@ -516,341 +695,6 @@ When the RDF Dataset Canonicalization Algorithm [[RDF-CANON]] is used,
 implementations will detect <a data-cite="RDF-CANON#dataset-poisoning">
 dataset poisoning</a> by default, and abort processing upon such detection.
         </p>
-
-        <section>
-          <h4>Create Proof (bip340-rdfc-2025)</h4>
-
-          <p>
-The following algorithm specifies how to create a [=data integrity proof=] given
-an <a>unsecured data document</a>. Required inputs are an
-<a>unsecured data document</a> ([=map=] |unsecuredDocument|), and a set of proof
-options ([=map=] |options|). A [=data integrity proof=] ([=map=]), or an error,
-is produced as output.
-          </p>
-
-          <ol class="algorithm">
-            <li>
-Let |proof| be a clone of the proof options, |options|.
-            </li>
-            <li>
-Let |proofConfig| be the result of running the algorithm in
-Section [[[#proof-configuration-bip340-rdfc-2025]]] with
-|options| passed as a parameter.
-            </li>
-            <li>
-Let |transformedData| be the result of running the algorithm in Section <a
-href="#transformation-bip340-rdfc-2025"></a> with |unsecuredDocument|,
-|proofConfig|, and |options| passed as parameters.
-            </li>
-            <li>
-Let |hashData| be the result of running the algorithm in Section
-[[[#hashing-bip340-rdfc-2025]]] with |transformedData| and |proofConfig|
-passed as a parameters.
-            </li>
-            <li>
-Let |proofBytes| be the result of running the algorithm in Section
-[[[#proof-serialization-bip340-rdfc-2025]]] with |hashData| and
-|options| passed as parameters.
-            </li>
-            <li>
-Let |proof|.|proofValue| be a <a data-cite="cid#multibase-0">
-base58-btc-encoded Multibase value</a> of the |proofBytes|.
-            </li>
-            <li>
-Return |proof| as the [=data integrity proof=].
-            </li>
-          </ol>
-
-        </section>
-
-        <section>
-          <h4>Verify Proof (bip340-rdfc-2025)</h4>
-
-          <p>
-The following algorithm specifies how to verify a [=data integrity proof=] given
-an <a>secured data document</a>. Required inputs are an
-<a>secured data document</a> ([=map=] |securedDocument|). This algorithm returns
-a <dfn>verification result</dfn>, which is a [=struct=] whose
-[=struct/items=] are:
-          </p>
-          <dl>
-            <dt><dfn data-dfn-for="verification result">verified</dfn></dt>
-            <dd>`true` or `false`</dd>
-            <dt><dfn data-dfn-for="verification result">verifiedDocument</dfn></dt>
-            <dd>
-if [=verification result/verified=] is `false`, <a data-cite="INFRA#nulls">Null</a>;
-otherwise, an [=unsecured data document=]
-            </dd>
-          </dl>
-
-          <ol class="algorithm">
-          <li>
-Let |unsecuredDocument| be a copy of |securedDocument| with
-the `proof` value removed.
-          </li>
-          <li>
-Let |proofOptions| be the result of a copy of |securedDocument|.|proof| with `proofValue`
-removed.
-          </li>
-          <li>
-Let |proofBytes| be the
-<a data-cite="cid#multibase-0">Multibase decoded base58-btc
-value</a> in |securedDocument|.|proof|.|proofValue|.
-          </li>
-          <li>
-Let |transformedData| be the result of running the algorithm in Section <a
-href="#transformation-bip340-rdfc-2025"></a> with |unsecuredDocument| and
-|proofOptions| passed as parameters.
-          </li>
-          <li>
-Let |proofConfig| be the result of running the algorithm in Section <a
-href="#proof-configuration-bip340-rdfc-2025"></a> with |unsecuredDocument| and
-|proofOptions| passed as parameters.
-          </li>
-          <li>
-Let |hashData| be the result of running the algorithm in Section
-[[[#hashing-bip340-rdfc-2025]]] with |transformedData| and |proofConfig|
-passed as a parameters.
-          </li>
-          <li>
-Let |verified:boolean| be the result of running the algorithm in Section
-[[[#proof-verification-bip340-rdfc-2025]]] algorithm on |hashData|,
-|proofBytes|, and |proofConfig|.
-            </li>
-            <li>
-Return a [=verification result=] with [=struct/items=]:
-              <dl data-link-for="verification result">
-                <dt>[=verified=]</dt>
-                <dd>|verified|</dd>
-                <dt>[=verifiedDocument=]</dt>
-                <dd>
-if |verified| is `true`, |unsecuredDocument|;
-otherwise, <a data-cite="INFRA#nulls">Null</a></dd>
-              </dl>
-            </li>
-          </ol>
-
-        </section>
-
-        <section>
-          <h4>Transformation (bip340-rdfc-2025)</h4>
-
-          <p>
-The following algorithm specifies how to transform an unsecured input document
-into a transformed document that is ready to be provided as input to the
-hashing algorithm in Section [[[#hashing-bip340-rdfc-2025]]].
-          </p>
-
-          <p>
-Required inputs to this algorithm are an
-<a data-cite="vc-data-integrity#dfn-unsecured-data-document">
-unsecured data document</a> (`unsecuredDocument`) and
-transformation options (`options`). The
-transformation options MUST contain a type identifier for the
-<a data-cite="vc-data-integrity#dfn-cryptosuite">
-cryptographic suite</a> (`type`) and a cryptosuite
-identifier (`cryptosuite`). A <em>transformed data document</em> is
-produced as output. Whenever this algorithm encodes strings, it MUST use UTF-8
-encoding.
-          </p>
-
-          <ol class="algorithm">
-            <li>
-If `options`.`type` is not set to the string
-`DataIntegrityProof` and `options`.`cryptosuite` is not
-set to the string `bip340-rdfc-2025`,
-an error MUST be raised that SHOULD convey an error type of
-<a data-cite="VC-DATA-INTEGRITY#PROOF_TRANSFORMATION_ERROR">PROOF_TRANSFORMATION_ERROR</a>.
-            </li>
-            <li>
-Let |canonicalDocument| be the result of converting |unsecuredDocument|
-<a data-cite="JSON-LD11-API#deserialize-json-ld-to-rdf-algorithm">
-to RDF statements</a>, applying the <a data-cite="RDF-CANON#canon-algorithm">RDF Dataset Canonicalization
-Algorithm</a> [[RDF-CANON]] to the result, and then serializing the result to a
-<a data-cite="RDF-CANON#dfn-serialized-canonical-form">serialized canonical form</a> [[RDF-CANON]].
-            </li>
-            <li>
-Return `canonicalDocument` as the <em>transformed data document</em>.
-            </li>
-          </ol>
-        </section>
-
-        <section>
-          <h4>Hashing (bip340-rdfc-2025)</h4>
-
-          <p>
-The following algorithm specifies how to cryptographically hash a
-<em>transformed data document</em> and <em>proof configuration</em>
-into cryptographic hash data that is ready to be provided as input to the
-algorithms in Section [[[#proof-serialization-bip340-rdfc-2025]]] or
-Section [[[#proof-verification-bip340-rdfc-2025]]].
-          </p>
-
-          <p>
-The required inputs to this algorithm are a <em>transformed data document</em>
-(`transformedDocument`) and <em>canonical proof configuration</em>
-(`canonicalProofConfig`). A single <em>hash data</em> value represented as
-series of bytes is produced as output.
-          </p>
-
-          <ol class="algorithm">
-            <li>
-Let `proofConfigHash` be the result of applying the
-SHA-256 (SHA-2 with 256-bit output) cryptographic hashing algorithm [[RFC6234]]
-to the `canonicalProofConfig`. `proofConfigHash` will be
-exactly 32 bytes in size.
-            </li>
-            <li>
-Let `transformedDocumentHash` be the result of applying the
-SHA-256 (SHA-2 with 256-bit output) cryptographic hashing algorithm [[RFC6234]]
-to the `transformedDocument`. `transformedDocumentHash` will
-be exactly 32 bytes in size.
-            </li>
-            <li>
-Let `combinedDocumentHashes` be the result of concatenating `proofConfigHash`
-(the first hash produced above) followed by `transformedDocumentHash`
-(the second hash produced above).
-            </li>
-            <li>
-Let `hashData` be the result of applying the
-SHA-256 (SHA-2 with 256-bit output) cryptographic hashing algorithm [[RFC6234]]
-to the `combinedDocumentHashes`. `hashData` will
-be exactly 32 bytes in size.
-            </li>
-            <li>
-Return `hashData` as the <em>hash data</em>.
-            </li>
-          </ol>
-
-        </section>
-
-        <section>
-          <h4>Proof Configuration (bip340-rdfc-2025)</h4>
-
-          <p>
-The following algorithm specifies how to generate a
-<em>proof configuration</em> from a set of <em>proof options</em>
-that is used as input to the <a href="#hashing-bip340-rdfc-2025">proof hashing algorithm</a>.
-          </p>
-
-          <p>
-The required inputs to this algorithm are the <em>document</em>
-(|unsecuredDocument|) and the <em>proof options</em>
-(`options`). The <em>proof options</em> MUST contain a type identifier
-for the
-<a data-cite="vc-data-integrity#dfn-cryptosuite">
-cryptographic suite</a> (`type`) and MUST contain a cryptosuite
-identifier (`cryptosuite`). A <em>proof configuration</em>
-object is produced as output.
-          </p>
-          <ol class="algorithm">
-            <li>
-Let |proofConfig| be a clone of the |options| object.
-            </li>
-            <li>
-If |proofConfig|.|type| is not set to `DataIntegrityProof` and/or
-|proofConfig|.|cryptosuite| is not set to `bip340-rdfc-2025`, an
-error MUST be raised and SHOULD convey an error type of
-<a data-cite="VC-DATA-INTEGRITY#PROOF_GENERATION_ERROR">PROOF_GENERATION_ERROR</a>.
-            </li>
-            <li>
-If |proofConfig|.|created| is present and set to a value that is not a
-valid [[XMLSCHEMA11-2]] datetime, an error MUST be
-raised and SHOULD convey an error type of
-<a data-cite="VC-DATA-INTEGRITY#PROOF_GENERATION_ERROR">PROOF_GENERATION_ERROR</a>.
-            </li>
-            <li>
-Set |proofConfig|.`@context `to
-|unsecuredDocument|.<var>@context</var>.
-            </li>
-            <li>
-Let |canonicalProofConfig| be the result of applying the
-RDF Dataset Canonicalization Algorithm
-[[RDF-CANON]] to the |proofConfig|.
-            </li>
-            <li>
-Return |canonicalProofConfig|.
-            </li>
-          </ol>
-
-        </section>
-
-        <section>
-          <h4>Proof Serialization (bip340-rdfc-2025)</h4>
-
-          <p>
-The following algorithm specifies how to serialize a digital signature from
-a set of cryptographic hash data. This
-algorithm is designed to be used in conjunction with the algorithms defined
-in the Data Integrity [[VC-DATA-INTEGRITY]] specification,
-<a data-cite="vc-data-integrity#algorithms">
-Section 4: Algorithms</a>. Required inputs are
-cryptographic hash data (`hashData`) and
-<em>proof options</em> (`options`). The
-<em>proof options</em> MUST contain a type identifier for the
-<a data-cite="vc-data-integrity#dfn-cryptosuite">
-cryptographic suite</a> (`type`) and MAY contain a cryptosuite
-identifier (`cryptosuite`). A single <em>digital proof</em> value
-represented as series of bytes is produced as output.
-          </p>
-
-          <ol class="algorithm">
-            <li>
-              Let |privateKeyBytes| be the result of retrieving the
-              private key bytes (or a signing interface enabling the use of the private key
-              bytes) associated with the verification method identified by the
-              |options|.|verificationMethod| value..
-            </li>
-            <li>
-Let `proofBytes` be the result of applying the [[BIP340]] Schnorr Digital
-Signature Algorithm, with `hashData` as the data to be signed using
-the private key specified by `privateKeyBytes`.
-`proofBytes` will be exactly 64 bytes in size.
-            </li>
-            <li>
-Return `proofBytes` as the <em>digital proof</em>.
-            </li>
-          </ol>
-
-        </section>
-
-        <section>
-          <h4>Proof Verification (bip340-rdfc-2025)</h4>
-
-          <p>
-The following algorithm specifies how to verify a digital signature from
-a set of cryptographic hash data. This
-algorithm is designed to be used in conjunction with the algorithms defined
-in the Data Integrity [[VC-DATA-INTEGRITY]] specification,
-<a data-cite="vc-data-integrity#algorithms">
-Section 4: Algorithms</a>. Required inputs are
-cryptographic hash data (`hashData`),
-a digital signature (`proofBytes`) and
-proof options (`options`). A <em>verification result</em>
-represented as a boolean value is produced as output.
-          </p>
-
-          <ol class="algorithm">
-            <li>
-Let `publicKeyBytes` be the result of retrieving the
-public key bytes associated with the
-`options`.`verificationMethod` value as described in the
-[[[CID]]] specification,
-<a data-cite="cid#retrieve-verification-method">
-Section 3.3: Retrieve Verification Method</a>.
-            </li>
-            <li>
-Let `verificationResult` be the result of applying the [[BIP340]] schnorr signature verification algorithm
-with `hashData` as the data to be verified against the
-`proofBytes` using the public key specified by
-`publicKeyBytes`.
-            </li>
-            <li>
-Return `verificationResult` as the <em>verification result</em>.
-            </li>
-          </ol>
-
-        </section>
       </section>
 
       <section>
@@ -922,12 +766,12 @@ Return |proof| as the [=data integrity proof=].
 The following algorithm specifies how to verify a [=data integrity proof=] given
 an <a>secured data document</a>. Required inputs are an
 <a>secured data document</a> ([=map=] |securedDocument|). This algorithm returns
-a [=verification result=], which is a [=struct=] whose [=struct/items=] are:
+a <dfn>verification result</dfn>, which is a [=struct=] whose [=struct/items=] are:
           </p>
           <dl>
-            <dt>[=verification result/verified=]</dt>
+            <dt><dfn data-dfn-for="verification result">verified</dfn></dt>
             <dd>`true` or `false`</dd>
-            <dt>[=verification result/verifiedDocument=]</dt>
+            <dt><dfn data-dfn-for="verification result">verifiedDocument</dfn></dt>
             <dd>
 if [=verification result/verified=] is `true`, an [=unsecured data document=];
 otherwise <a data-cite="INFRA#nulls">Null</a>
