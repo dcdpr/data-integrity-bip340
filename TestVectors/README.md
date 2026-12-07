@@ -6,7 +6,7 @@ The files came from the generator https://github.com/LegReq/bip340-cryptosuite-t
 
 ## Check the vectors
 
-To run the check locally, use Python 3.12:
+The workflow `.github/workflows/vectors.yml` runs the check on each pull request and on each push to `main`. To run the check locally, use Python 3.12:
 
 ```sh
 python3 -m venv venv

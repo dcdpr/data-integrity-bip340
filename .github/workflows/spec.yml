@@ -1,0 +1,40 @@
+# Render, link and example checks of index.html. The checks stop a change that
+# breaks the ReSpec render, a link, or an inline JSON example.
+name: spec
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Parse the inline JSON examples
+        run: python -I -B tools/spec/check_examples.py --html index.html --expected tools/spec/expected-failures.json
+      - name: Self-test of the spec checks
+        run: python -I -B tools/spec/selftest.py
+      - name: Install the pinned ReSpec
+        run: npm ci --prefix tools/spec --ignore-scripts --no-audit --no-fund
+      - name: Render index.html, halt on each error and each warning
+        # This step needs the network: ReSpec still loads common.js, xref and specref from
+        # remote hosts. A static build with pinned scripts is future work.
+        env:
+          PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
+        run: npx --prefix tools/spec respec --use-local --localhost --disable-sandbox -e -w -t 120 index.html "$RUNNER_TEMP/index.html"
+      - name: Check the links of the rendered document
+        run: python -I -B tools/spec/check_links.py --html "$RUNNER_TEMP/index.html" --expected tools/spec/expected-failures.json
