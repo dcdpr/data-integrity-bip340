@@ -1,0 +1,8 @@
+# Direct dependencies of tools/vectors/check.py and tools/vectors/mutate.py.
+# requirements.txt is the pip-compile output for this file. Its header gives the command; run it in this
+# directory. pip-compile keeps the versions of an existing requirements.txt.
+# Do not add requests or aiohttp: without them, PyLD has no network document loader.
+coincurve==21.0.0
+PyLD==3.3.0
+rfc8785==0.1.4
+base58==2.1.1
