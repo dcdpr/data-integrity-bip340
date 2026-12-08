@@ -1,0 +1,11 @@
+{
+  "name": "spec-checks",
+  "private": true,
+  "description": "Pinned ReSpec for the render check of index.html.",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "respec": "37.4.1"
+  }
+}

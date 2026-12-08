@@ -1,0 +1,35 @@
+[
+  {
+    "reason": "Each of these key pairs uses the member privateKeyMultibase. The Multikey section of the specification defines secretKeyMultibase.",
+    "observed": {
+      "K-NAME:keyPair.json": "privateKeyMultibase,publicKeyMultibase",
+      "K-NAME:multiKeyPairs.json#keyPair1": "privateKeyMultibase,publicKeyMultibase",
+      "K-NAME:multiKeyPairs.json#keyPair2": "privateKeyMultibase,publicKeyMultibase",
+      "K-NAME:multiKeyPairs.json#keyPair3": "privateKeyMultibase,publicKeyMultibase",
+      "K-NAME:multiKeyPairs.json#keyPair4": "privateKeyMultibase,publicKeyMultibase"
+    }
+  },
+  {
+    "reason": "In each of these key pairs, the published public key starts with 0x02, but the secret key d gives a point with an odd Y (0x03). The x-coordinate is the same, so the signatures verify.",
+    "observed": {
+      "K-PARITY:multiKeyPairs.json#keyPair1": "0358123958847417188a5c2123cd73ceea43ac6035a08ff904f552508ddbfa02ad",
+      "K-PARITY:multiKeyPairs.json#keyPair3": "03c9bef4786f08f801dff75446c22253c0b798960fcaed02d3d628c70bb49b3c59",
+      "K-PARITY:multiKeyPairs.json#keyPair4": "034ef0f0d63d1819fbf94f1521cb70c7d97f93619d7cc17f5c1362f02b14980d13"
+    }
+  },
+  {
+    "reason": "hashDataJCS.txt holds the 64-byte combined value (proofConfigHash followed by transformedDocumentHash), not the 32-byte hashData. The specification does not show this file.",
+    "observed": {
+      "S-HASHDATA-FILE:bip340-jcs-2025": "53f530e33b1dec68693a8a2f28ba20eb023f2516d9a8254687d3ee98ff83b2a059b7cb6251b8991add1ce0bc83107e3db9dbbab5bd2c28f687db1a03abc92f19"
+    }
+  },
+  {
+    "reason": "The generator signed each of these proofs with a random aux_rand and did not record it. The signatures verify, but they cannot be reproduced.",
+    "observed": {
+      "P-REPRODUCE:P1": "no aux_rand",
+      "P-REPRODUCE:P2": "no aux_rand",
+      "P-REPRODUCE:P3": "no aux_rand",
+      "P-REPRODUCE:P4": "no aux_rand"
+    }
+  }
+]
