@@ -423,11 +423,11 @@ The `type` property MUST be `DataIntegrityProof`.
 The `cryptosuite` property of the proof MUST be `bip340-jcs-2025` or `bip340-rdfc-2025`.
           </p>
           <p>
-The `proofValue` property of the proof MUST be a detached Schnorr signature
-produced according to [[BIP340]], encoded using the base-64-url header and
-alphabet as described in the
-<a data-cite="controller-document#multibase-0">Multibase section</a> of
-[[[controller-document]]].
+The `proofValue` property of the proof MUST be a Multibase value with the
+base-58-btc header (`z`) and alphabet, as the
+<a data-cite="cid#multibase-0">Multibase section</a> of [[[CID]]] defines.
+The decoded value MUST be the 64-byte [[BIP340]] Schnorr signature that the
+Proof Serialization algorithm of the cryptosuite produces.
           </p>
 
           <pre class="example nohighlight"

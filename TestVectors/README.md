@@ -69,6 +69,20 @@ All paths are relative to this directory.
 | `proof-set-chain/proofChainConfigSigned2.json` | Proof P4 with its `proofValue`. |
 | `proof-set-chain/signedProofChain2.json` | The credential with P1, P2, P3 and P4. |
 
+### Negative vectors
+
+A verifier must reject each of these 2 signed credentials. The check runs Verify Proof on each file, and the result must equal the `expected` member of the entry in `negative/manifest.json`. The check rejects these 2 files when it decodes `proofValue`, because the Multibase header is not `z`. Thus no BIP340 verifier runs for them. If a vector gets to the signature step, each of the 2 BIP340 verifiers (libsecp256k1 and `reference.py`) must give the expected result, so a `reject` vector fails the check if one verifier accepts it.
+
+| File | Meaning |
+|---|---|
+| `negative/manifest.json` | The list of the negative vectors. The check reads the `id`, the `file`, and the `expected` result (`accept` or `reject`) of each entry. It does not read the other members. |
+| `negative/proofValueBase64url.rdfc.json` | `bip340-rdfc-2025/signedDataInt.json` with a base64url `proofValue` (header `u`) of the same 64 signature bytes. |
+| `negative/proofValueBase64url.jcs.json` | `bip340-jcs-2025/signedJCS.json` with a base64url `proofValue` (header `u`) of the same 64 signature bytes. |
+
+These 3 files did not come from the generator: each vector is a copy of the signed credential with the `proofValue` encoded again.
+
+The specification requires the base-58-btc header (`z`) for `proofValue`. The `errorType` of each entry is `pending` until the specification maps each failure to an error type.
+
 ## aux_rand of each signature
 
 The check reads this table. It signs each message again with the `aux_rand` of the row, and the new signature must be equal to the published signature, byte for byte. A row with no value makes the reproduction assertion fail.
