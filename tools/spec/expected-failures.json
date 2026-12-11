@@ -12,12 +12,6 @@
     }
   },
   {
-    "reason": "The example holds a TODO line after the JSON. It also uses bip340-jcs-2024, a did:btc1 verification method, and a proof over other content. Correction: replace the example with a bip340-jcs-2025 proof over the document that the example shows.",
-    "observed": {
-      "EXAMPLE:An BIP340 schnorr signature expressed as a DataIntegrityProof": "Extra data"
-    }
-  },
-  {
     "reason": "The JCS key pair example uses member names with no quotes, and its keys are Ed25519 values (z6Mk). Correction: replace the inline example with an include of TestVectors/keyPair.json.",
     "observed": {
       "EXAMPLE:Private and Public keys for Signature": "Expecting property name enclosed in double quotes"
