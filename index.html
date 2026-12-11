@@ -1903,6 +1903,13 @@ to canonical form, and then hashed, as shown in the following three examples.
         <pre class="example nohighlight" title="Canonical Credential without Proof" data-include="TestVectors/bip340-rdfc-2025/canonDocDataInt.txt"
         data-include-format="text"></pre>
 
+        <p class="note">
+Each N-Quad in the previous example ends with a line feed (U+000A), also the
+last N-Quad. The rendered example does not show the last line feed, but the
+hash input includes it. Without the last line feed, the SHA-256 hash is not
+equal to the value in the example "Hash of Canonical Credential without Proof (hex)".
+        </p>
+
 
         <pre class="example nohighlight" title="Hash of Canonical Credential without Proof (hex)"
         data-include="TestVectors/bip340-rdfc-2025/docHashDataInt.txt" data-include-format="text"></pre>
@@ -1917,6 +1924,13 @@ and obtain its hash, as shown in the next three examples.
 
         <pre class="example nohighlight" title="Canonical Proof Options Document"
         data-include="TestVectors/bip340-rdfc-2025/proofCanonDataInt.txt" data-include-format="text"></pre>
+
+        <p class="note">
+Each N-Quad in the previous example ends with a line feed (U+000A), also the
+last N-Quad. The rendered example does not show the last line feed, but the
+hash input includes it. Without the last line feed, the SHA-256 hash is not
+equal to the value in the example "Hash of Canonical Proof Options Document (hex)".
+        </p>
 
         <pre class="example nohighlight" title="Hash of Canonical Proof Options Document (hex)"
         data-include="TestVectors/bip340-rdfc-2025/proofHashDataInt.txt" data-include-format="text"></pre>
