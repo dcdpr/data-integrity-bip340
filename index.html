@@ -601,8 +601,9 @@ cryptographic hashing algorithm [[RFC6234]] to |hashData|. `m` will be exactly
             <li>
 Let |proofBytes| be the output of the BIP340 Sign algorithm [[BIP340]] with
 the secret key `sk` = |privateKeyBytes|, the message `m` (with no further
-hashing or encoding), and the auxiliary random data `a`. |proofBytes| will be
-exactly 64 bytes in size.
+hashing or encoding), and the auxiliary random data `a`. `a` is a 32-byte
+array that the signer selects as the Default Signing section of [[BIP340]]
+describes. |proofBytes| will be exactly 64 bytes in size.
             </li>
             <li>
 Return |proofBytes|.
@@ -631,7 +632,9 @@ output is a boolean value (|verificationResult|).
             <li>
 Let `pk` be the 32-byte X coordinate of the secp256k1 public key that
 |publicKeyBytes| specifies. For the 33-byte public key data of a Multikey
-(Section [[[#multikey]]]), `pk` is the last 32 bytes.
+(Section [[[#multikey]]]), `pk` is the last 32 bytes. The first byte is
+`0x02` or `0x03` and gives the parity of the Y coordinate. The BIP340 Verify
+algorithm does not use it.
             </li>
             <li>
 Let `m` be the result of applying the SHA-256 (SHA-2 with 256-bit output)
