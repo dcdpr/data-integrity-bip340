@@ -529,38 +529,69 @@ Return |cryptosuite|.
         <h3>BIP340 Cryptosuites</h3>
 
         <p>
-The `bip340-rdfc-2025` cryptosuite uses the
-<a data-cite="VC-DATA-INTEGRITY-1.1#CryptosuiteCommonAlgorithms">Cryptosuite
-Common Algorithms</a> of [[VC-DATA-INTEGRITY-1.1]]: Create Proof, Verify Proof,
-and the common functions Hashing, Proof Configuration, Transformation, Proof
-Serialization, and Proof Verification. The table below gives the parameters
-of those algorithms for each cryptosuite that uses them. The cryptosuite
-identifier that the algorithms take is the value in the first column.
+This specification defines one cryptosuite for the RDF Dataset Canonicalization
+Algorithm [[RDF-CANON]], "`rdfc`", and one cryptosuite for the JSON
+Canonicalization Scheme [[RFC8785]], "`jcs`". [[[#bip340-suite-table]]] gives
+the two cryptosuites.
         </p>
 
-        <table class="simple" id="bip340-parameters">
-          <caption>Parameters of the BIP340 cryptosuites</caption>
+        <table id="bip340-suite-table" class="data numbered">
+          <caption><em>Supported BIP340 Cryptosuites.</em></caption>
           <thead>
             <tr>
-              <th>Cryptosuite</th>
-              <th>|canonScheme|</th>
-              <th>|hashName|</th>
-              <th>|sigFunc|</th>
-              <th>|verifyFunc|</th>
-              <th>|proofEncoding|</th>
+              <th>Name</th>
+              <th>Canonicalization</th>
+              <th>Signature/Verification</th>
+              <th>Hash</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td>`bip340-rdfc-2025`</td>
-              <td>`rdfc`</td>
-              <td>`SHA-256`</td>
-              <td>Section [[[#signature-function]]]</td>
-              <td>Section [[[#verification-function]]]</td>
-              <td>`base58`</td>
+              <td>RDFC</td>
+              <td>Schnorr signatures for secp256k1 [[BIP340]]</td>
+              <td>SHA-256</td>
+            </tr>
+            <tr>
+              <td>`bip340-jcs-2025`</td>
+              <td>JCS</td>
+              <td>Schnorr signatures for secp256k1 [[BIP340]]</td>
+              <td>SHA-256</td>
             </tr>
           </tbody>
         </table>
+
+        <p>
+The `bip340-rdfc-2025` cryptosuite uses the
+<a data-cite="VC-DATA-INTEGRITY-1.1#CryptosuiteCommonAlgorithms">Cryptosuite
+Common Algorithms</a> of [[VC-DATA-INTEGRITY-1.1]]: Create Proof, Verify Proof,
+and the common functions Hashing, Proof Configuration, Transformation, Proof
+Serialization, and Proof Verification. The `bip340-jcs-2025` cryptosuite uses
+the algorithms in Section [[[#bip340-jcs-2025]]].
+        </p>
+
+        <p>
+The cryptosuite identifier that the common algorithms take is
+`bip340-rdfc-2025`. The parameters of the common algorithms have these values:
+        </p>
+
+        <ul>
+          <li>
+|canonScheme| is `rdfc`.
+          </li>
+          <li>
+|hashName| is `SHA-256`.
+          </li>
+          <li>
+|sigFunc| is the function in Section [[[#signature-function]]].
+          </li>
+          <li>
+|verifyFunc| is the function in Section [[[#verification-function]]].
+          </li>
+          <li>
+|proofEncoding| is `base58`.
+          </li>
+        </ul>
 
         <p>
 With these parameters, the
