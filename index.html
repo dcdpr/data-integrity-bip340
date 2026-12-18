@@ -340,7 +340,10 @@ with the two-byte prefix `0xe701` (the varint expression of `0xe7`) followed by 
 33-byte public key data. The resulting 35-byte value MUST then be encoded 
 using the base-58-btc alphabet, according to <a data-cite="cid#multibase-0">
 Section 2.4 Multibase</a> of the [[[CID]]] specification, and then prepended with 
-the base-58-btc Multibase header (z). Any other encoding MUST NOT be allowed. 
+the base-58-btc Multibase header (z). Any other encoding MUST NOT be allowed.
+The 33-byte public key data MUST be a compressed secp256k1 public key, whose
+first byte is `0x02` or `0x03`. If the first byte has any other value, proof
+verification MUST fail.
 
 
           </p>
