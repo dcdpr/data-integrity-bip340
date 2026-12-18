@@ -27,6 +27,8 @@ HERE = Path(__file__).resolve().parent
 DOCS = {
     'vc-data-integrity': ('https://www.w3.org/TR/vc-data-integrity/',
                           'https://www.w3.org/TR/2025/REC-vc-data-integrity-20250515/'),
+    'vc-data-integrity-1.1': ('https://www.w3.org/TR/2026/WD-vc-data-integrity-1.1-20261116/',
+                              'https://www.w3.org/TR/2026/WD-vc-data-integrity-1.1-20261116/'),
     'cid-1.0': ('https://www.w3.org/TR/cid-1.0/', 'https://www.w3.org/TR/2025/REC-cid-1.0-20250515/'),
     'rdf-canon': ('https://www.w3.org/TR/rdf-canon/', 'https://www.w3.org/TR/2024/REC-rdf-canon-20240521/'),
 }
