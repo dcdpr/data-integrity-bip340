@@ -93,11 +93,11 @@
         localBiblio: {
           "VC-DATA-INTEGRITY-1.1": {
             title: "Verifiable Credential Data Integrity 1.1",
-            href: "https://www.w3.org/TR/2026/WD-vc-data-integrity-1.1-20261116/",
+            href: "https://www.w3.org/TR/2026/WD-vc-data-integrity-1.1-20261216/",
             authors: ["Manu Sporny", "Ted Thibodeau Jr", "Ivan Herman", "Dave Longley", "Greg Bernstein"],
             status: "W3C Working Draft",
             publisher: "W3C",
-            date: "2026-11-16"
+            date: "2026-12-16"
           },
           MULTIBASE: {
             title: "Multibase",
@@ -261,8 +261,8 @@ transform an input document into its canonical form. Each suite also
 canonicalizes the proof configuration. It hashes each canonical result with
 SHA-256 and joins the two hashes, with the proof configuration hash first. It
 then hashes the 64-byte join with SHA-256 and signs the final 32-byte hash with
-a detached BIP340 signature. Sections [[[#bip340-cryptosuites]]] and
-[[[#bip340-jcs-2025]]] give the exact steps.
+a detached BIP340 signature. Section [[[#bip340-cryptosuites]]] gives the
+exact steps.
       </p>
 
       <section id="terminology">
@@ -442,7 +442,10 @@ The `proofValue` property of the proof MUST be a Multibase value with the
 base-58-btc header (`z`) and alphabet, as the
 <a data-cite="cid#multibase-0">Multibase section</a> of [[[CID]]] defines.
 The decoded value MUST be the 64-byte [[BIP340]] Schnorr signature that the
-Proof Serialization algorithm of the cryptosuite produces.
+signature function of the cryptosuite returns
+(Section [[[#signature-function]]]). The Create Proof algorithm makes the
+`proofValue` with the |proofEncoding| parameter `base58`
+(Section [[[#bip340-cryptosuites]]]).
           </p>
 
           <pre class="example nohighlight"
@@ -460,12 +463,11 @@ Proof Serialization algorithm of the cryptosuite produces.
 
       <p>
 The following section describes two Data Integrity cryptographic suites
-that use the Schnorr Signature for secp256k1 Algorithm [[BIP340]]. The
-`bip340-rdfc-2025` suite uses the algorithms of the
+that use the Schnorr Signature for secp256k1 Algorithm [[BIP340]]. The suites
+use the algorithms of the
 <a data-cite="VC-DATA-INTEGRITY-1.1#CryptosuiteCommonAlgorithms">Cryptosuite
 Common Algorithms</a> section of [[[VC-DATA-INTEGRITY-1.1]]]. This
-specification sets the parameters of those algorithms. The `bip340-jcs-2025`
-suite has its own algorithms in Section [[[#bip340-jcs-2025]]].
+specification sets the parameters of those algorithms.
       </p>
 
       <section>
@@ -488,12 +490,12 @@ Initialize |cryptosuite| to an empty [=struct=].
 If |options|.|type| does not equal `DataIntegrityProof`, return |cryptosuite|.
           </li>
           <li>
-If |options|.|cryptosuite| is `bip340-rdfc-2025`:
+If |options|.|cryptosuite| is `bip340-rdfc-2025` or `bip340-jcs-2025`:
             <ol class="algorithm">
               <li>
 Set the values of the parameters |canonScheme|, |hashName|, |sigFunc|,
-|verifyFunc|, and |proofEncoding| to the values that
-Section [[[#bip340-cryptosuites]]] gives for the value of
+|verifyFunc|, |proofEncoding|, |injectContext|, and |hoistContext| to the
+values that Section [[[#bip340-cryptosuites]]] gives for the value of
 |options|.|cryptosuite|.
               </li>
               <li>
@@ -505,19 +507,6 @@ of [[VC-DATA-INTEGRITY-1.1]], with the above parameters.
 Set |cryptosuite|.|verifyProof| to the
 <a data-cite="VC-DATA-INTEGRITY-1.1#verify-proof-0">Verify Proof</a> algorithm
 of [[VC-DATA-INTEGRITY-1.1]], with the above parameters.
-              </li>
-            </ol>
-          </li>
-          <li>
-If |options|.|cryptosuite| is `bip340-jcs-2025`:
-            <ol class="algorithm">
-              <li>
-Set |cryptosuite|.|createProof| to the algorithm in Section
-[[[#create-proof-bip340-jcs-2025]]].
-              </li>
-              <li>
-Set |cryptosuite|.|verifyProof| to the algorithm in Section
-[[[#verify-proof-bip340-jcs-2025]]].
               </li>
             </ol>
           </li>
@@ -565,22 +554,23 @@ the two cryptosuites.
         </table>
 
         <p>
-The `bip340-rdfc-2025` cryptosuite uses the
+The cryptosuites of this specification use the
 <a data-cite="VC-DATA-INTEGRITY-1.1#CryptosuiteCommonAlgorithms">Cryptosuite
 Common Algorithms</a> of [[VC-DATA-INTEGRITY-1.1]]: Create Proof, Verify Proof,
 and the common functions Hashing, Proof Configuration, Transformation, Proof
-Serialization, and Proof Verification. The `bip340-jcs-2025` cryptosuite uses
-the algorithms in Section [[[#bip340-jcs-2025]]].
+Serialization, and Proof Verification.
         </p>
 
         <p>
-The cryptosuite identifier that the common algorithms take is
-`bip340-rdfc-2025`. The parameters of the common algorithms have these values:
+The cryptosuite identifier that the common algorithms take is the name of the
+cryptosuite in [[[#bip340-suite-table]]]. The parameters of the common
+algorithms have these values:
         </p>
 
         <ul>
           <li>
-|canonScheme| is `rdfc`.
+|canonScheme| is `rdfc` for `bip340-rdfc-2025` and `jcs` for
+`bip340-jcs-2025`.
           </li>
           <li>
 |hashName| is `SHA-256`.
@@ -595,6 +585,19 @@ The cryptosuite identifier that the common algorithms take is
 |proofEncoding| is `base58`.
           </li>
         </ul>
+
+        <p>
+The `bip340-jcs-2025` cryptosuite sets the |injectContext| and |hoistContext|
+parameters of the common algorithms to `true`. The `bip340-rdfc-2025`
+cryptosuite leaves both parameters at their default value of `false`.
+        </p>
+
+        <p>
+If |unsecuredDocument| has no `@context` member, the step of the
+<a data-cite="VC-DATA-INTEGRITY-1.1#ProofConfigurationAlg">Proof
+Configuration</a> algorithm that sets |proofConfig|.`@context` MUST NOT change
+|proofConfig|.
+        </p>
 
         <p>
 With these parameters, the
@@ -685,34 +688,6 @@ Return |verificationResult|.
             </li>
           </ol>
         </section>
-
-        <section id="proof-configuration-context">
-          <h4>The `@context` Member of the Proof Configuration</h4>
-
-          <p>
-The <a data-cite="VC-DATA-INTEGRITY-1.1#ProofConfigurationAlg">Proof
-Configuration</a> algorithm sets |proofConfig|.`@context` to
-|unsecuredDocument|.`@context`. For the `bip340-rdfc-2025` cryptosuite,
-the algorithm takes these inputs:
-          </p>
-
-          <ul>
-            <li>
-In Create Proof, |unsecuredDocument| is the input document, and the proof
-options are |options|.
-            </li>
-            <li>
-In Verify Proof, |unsecuredDocument| is the secured document with the `proof`
-value removed, and the proof options are |proofOptions|.
-            </li>
-          </ul>
-
-          <p>
-If |unsecuredDocument| has no `@context` member, the step MUST remove the
-`@context` member from |proofConfig|, if one is present. The proof
-configuration then has no `@context` member.
-          </p>
-        </section>
       </section>
 
       <section>
@@ -737,353 +712,27 @@ dataset poisoning</a> by default, and abort processing upon such detection.
       <section>
         <h3>bip340-jcs-2025</h3>
 
-          <p>
-The `bip340-jcs-2025` cryptographic suite takes an input document, canonicalizes
-the document using the JSON Canonicalization Scheme [[RFC8785]], and then
-cryptographically hashes and signs the output resulting in the production of a
-data integrity proof.
-          </p>
+        <p>
+The `bip340-jcs-2025` cryptographic suite takes an input document and
+canonicalizes the document and the proof configuration with the JSON
+Canonicalization Scheme [[RFC8785]]. It hashes the two canonical results
+with SHA-256, and the signature function hashes the join of the two hashes and
+signs the result with BIP340 to produce a data integrity proof.
+Section [[[#bip340-cryptosuites]]] gives the parameters and the two functions.
+        </p>
 
-
-
-          <section>
-            <h4>Create Proof (bip340-jcs-2025)</h4>
-
-            <p>
-The following algorithm specifies how to create a [=data integrity proof=] given
-an <a>unsecured data document</a>. Required inputs are an
-<a>unsecured data document</a> ([=map=] |unsecuredDocument|), and a set of proof
-options ([=map=] |options|). A [=data integrity proof=] ([=map=]), or an error,
-is produced as output.
-            </p>
-
-            <ol class="algorithm">
-              <li>
-Let |proof| be a clone of the proof options, |options|.
-              </li>
-              <li>
-If `unsecuredDocument`.<var>@context</var> is present,
-set `proof`.<var>@context</var> to
-`unsecuredDocument`.<var>@context</var>.
-              </li>
-              <li>
-Let |proofConfig| be the result of running the algorithm in
-Section [[[#proof-configuration-bip340-jcs-2025]]] with
-|proof| passed as the <em>proof options</em> parameter.
-              </li>
-              <li>
-Let |transformedData| be the result of running the algorithm in Section
-[[[#transformation-bip340-jcs-2025]]] with |unsecuredDocument|
-and |options| passed as parameters.
-              </li>
-              <li>
-Let |hashData| be the result of running the algorithm in Section
-[[[#hashing-bip340-jcs-2025]]] with |transformedData| and |proofConfig|
-passed as a parameters.
-              </li>
-              <li>
-Let |proofBytes| be the result of running the algorithm in Section
-[[[#proof-serialization-bip340-jcs-2025]]] with |hashData| and
-|options| passed as parameters.
-              </li>
-              <li>
-Let |proof|.|proofValue| be a <a data-cite="cid#multibase-0">
-base58-btc-encoded Multibase value</a> of the |proofBytes|.
-              </li>
-              <li>
-Return |proof| as the [=data integrity proof=].
-              </li>
-            </ol>
-          </section>
-
-          <section>
-            <h4>Verify Proof (bip340-jcs-2025)</h4>
-
-          <p>
-The following algorithm specifies how to verify a [=data integrity proof=] given
-an <a>secured data document</a>. Required inputs are an
-<a>secured data document</a> ([=map=] |securedDocument|). This algorithm returns
-a <dfn>verification result</dfn>, which is a [=struct=] whose [=struct/items=] are:
-          </p>
-          <dl>
-            <dt><dfn data-dfn-for="verification result">verified</dfn></dt>
-            <dd>`true` or `false`</dd>
-            <dt><dfn data-dfn-for="verification result">verifiedDocument</dfn></dt>
-            <dd>
-if [=verification result/verified=] is `true`, an [=unsecured data document=];
-otherwise <a data-cite="INFRA#nulls">Null</a>
-            </dd>
-          </dl>
-
-          <ol class="algorithm">
-            <li>
-Let |unsecuredDocument| be a copy of |securedDocument| with the `proof` value
-removed.
-            </li>
-            <li>
-Let |proofOptions| be the result of a copy of |securedDocument|.|proof| with
-`proofValue` removed.
-            </li>
-            <li>
-Let |proofBytes| be the
-<a data-cite="cid#multibase-0">Multibase decoded base58-btc
-value</a> in |securedDocument|.|proof|.|proofValue|.
-            </li>
-            <li>
-If |proofOptions|.<var>@context</var> exists:
-              <ol class="algorithm">
-                <li>
-Check that the |securedDocument|.<var>@context</var> starts with all values
-contained in the |proofOptions|.<var>@context</var> in the same order.
-Otherwise, set |verified| to `false` and skip to the last step.
-                </li>
-                <li>
-Set |unsecuredDocument|.<var>@context</var> equal to
-|proofOptions|.<var>@context</var>.
-                </li>
-              </ol>
-            </li>
-            <li>
-Let |transformedData| be the result of running the algorithm in Section
-[[[#transformation-bip340-jcs-2025]]] with |unsecuredDocument| and
-|proofOptions| passed as parameters.
-              </li>
-            <li>
-Let |proofConfig| be the result of running the algorithm in Section
-[[[#proof-configuration-bip340-jcs-2025]]] with |proofOptions| passed
-as the parameter.
-            </li>
-            <li>
-Let |hashData| be the result of running the algorithm in Section
-[[[#hashing-bip340-jcs-2025]]] with |transformedData| and |proofConfig| passed as
-a parameters.
-            </li>
-            <li>
-Let |verified:boolean| be the result of running the algorithm in Section
-[[[#proof-verification-bip340-jcs-2025]]] on |hashData|, |proofBytes|,
-and |proofConfig|.
-              </li>
-              <li>
-Return a [=verification result=] with [=struct/items=]:
-                <dl data-link-for="verification result">
-                  <dt>[=verified=]</dt>
-                  <dd>|verified|</dd>
-                  <dt>[=verifiedDocument=]</dt>
-                  <dd>
-if |verified| is `true`, |unsecuredDocument|;
-otherwise, <a data-cite="INFRA#nulls">Null</a></dd>
-                </dl>
-              </li>
-            </ol>
-        </section>
-        <section>
-          <h4>Transformation (bip340-jcs-2025)</h4>
-
-          <p>
-The following algorithm specifies how to transform an unsecured input document
-into a transformed document that is ready to be provided as input to the
-hashing algorithm in Section [[[#hashing-bip340-jcs-2025]]].
-          </p>
-
-          <p>
-Required inputs to this algorithm are an
-<a data-cite="vc-data-integrity#dfn-unsecured-data-document">
-unsecured data document</a> (`unsecuredDocument`) and
-transformation options (`options`). The
-transformation options MUST contain a type identifier for the
-<a data-cite="vc-data-integrity#dfn-cryptosuite">
-cryptographic suite</a> (`type`) and a cryptosuite
-identifier (`cryptosuite`). A <em>transformed data document</em> is
-produced as output. Whenever this algorithm encodes strings, it MUST use UTF-8
-encoding.
-          </p>
-
-          <ol class="algorithm">
-            <li>
-If `options`.`type` is not set to the string
-`DataIntegrityProof` and `options`.`cryptosuite` is not
-set to the string `bip340-jcs-2025`,
-an error MUST be raised that SHOULD convey an error type of
-<a data-cite="VC-DATA-INTEGRITY#PROOF_VERIFICATION_ERROR">PROOF_VERIFICATION_ERROR</a>.
-            </li>
-            <li>
-Let `canonicalDocument` be the result of applying the
-JSON Canonicalization Scheme [[RFC8785]] to a JSON serialization of the
-`unsecuredDocument`.
-            </li>
-            <li>
-Return `canonicalDocument` as the <em>transformed data document</em>.
-            </li>
-          </ol>
-        </section>
-        <section>
-          <h4>Hashing (bip340-jcs-2025)</h4>
-
-          <p>
-The following algorithm specifies how to cryptographically hash a
-<em>transformed data document</em> and <em>proof configuration</em>
-into cryptographic hash data that is ready to be provided as input to the
-algorithms in Section [[[#proof-serialization-bip340-jcs-2025]]] or
-Section [[[#proof-verification-bip340-jcs-2025]]].
-          </p>
-
-          <p>
-The required inputs to this algorithm are a <em>transformed data document</em>
-(`transformedDocument`) and <em>canonical proof configuration</em>
-(`canonicalProofConfig`). A single <em>hash data</em> value represented as
-series of bytes is produced as output.
-          </p>
-
-          <ol class="algorithm">
-            <li>
-Let `proofConfigHash` be the result of applying the
-SHA-256 (SHA-2 with 256-bit output) cryptographic hashing algorithm [[RFC6234]]
-to the `canonicalProofConfig`. `proofConfigHash` will be
-exactly 32 bytes in size.
-            </li>
-            <li>
-Let `transformedDocumentHash` be the result of applying the
-SHA-256 (SHA-2 with 256-bit output) cryptographic hashing algorithm [[RFC6234]]
-to the `transformedDocument`. `transformedDocumentHash` will
-be exactly 32 bytes in size.
-            </li>
-            <li>
-Let `combinedDocumentHashes` be the result of concatenating `proofConfigHash`
-(the first hash produced above) followed by `transformedDocumentHash`
-(the second hash produced above).
-            </li>
-            <li>
-Let `hashData` be the result of applying the
-SHA-256 (SHA-2 with 256-bit output) cryptographic hashing algorithm [[RFC6234]]
-to the `combinedDocumentHashes`. `hashData` will
-be exactly 32 bytes in size.
-            </li>
-            <li>
-Return `hashData` as the <em>hash data</em>.
-            </li>
-          </ol>
-
-        </section>
-        <section>
-          <h4>Proof Configuration (bip340-jcs-2025)</h4>
-
-          <p>
-The following algorithm specifies how to generate a
-<em>proof configuration</em> from a set of <em>proof options</em>
-that is used as input to the <a href="#hashing-bip340-jcs-2025">proof hashing algorithm</a>.
-          </p>
-
-          <p>
-The required inputs to this algorithm are <em>proof options</em>
-(`options`). The <em>proof options</em> MUST contain a type identifier
-for the
-<a data-cite="vc-data-integrity#dfn-cryptosuite">
-cryptographic suite</a> (`type`) and MUST contain a cryptosuite
-identifier (`cryptosuite`). A <em>proof configuration</em>
-object is produced as output.
-          </p>
-
-          <ol class="algorithm">
-            <li>
-Let `proofConfig` be a clone of the `options` object.
-            </li>
-            <li>
-If `proofConfig`.`type` is not set to `DataIntegrityProof` or
-`proofConfig`.`cryptosuite` is not set to `bip340-jcs-2025`,
-an error MUST be raised that SHOULD convey an error type of
-<a data-cite="VC-DATA-INTEGRITY#PROOF_GENERATION_ERROR">PROOF_GENERATION_ERROR</a>.
-            </li>
-            <li>
-If |proofConfig|.|created| is set to a value that is not a
-valid [[XMLSCHEMA11-2]] datetime, an error MUST be
-raised and SHOULD convey an error type of
-<a data-cite="VC-DATA-INTEGRITY#PROOF_GENERATION_ERROR">PROOF_GENERATION_ERROR</a>.
-            </li>
-            <li>
-Let `canonicalProofConfig` be the result of applying the
-JSON Canonicalization Scheme [[RFC8785]] to the `proofConfig`.
-            </li>
-            <li>
-Return `canonicalProofConfig`.
-            </li>
-          </ol>
-
-        </section>
-        <section>
-          <h4>Proof Serialization (bip340-jcs-2025)</h4>
-
-          <p>
-The following algorithm specifies how to serialize a digital signature from
-a set of cryptographic hash data. This
-algorithm is designed to be used in conjunction with the algorithms defined
-in the Data Integrity [[VC-DATA-INTEGRITY]] specification,
-<a data-cite="vc-data-integrity#algorithms">
-Section 4: Algorithms</a>. Required inputs are
-cryptographic hash data (`hashData`) and
-<em>proof options</em> (`options`). The
-<em>proof options</em> MUST contain a type identifier for the
-<a data-cite="vc-data-integrity#dfn-cryptosuite">
-cryptographic suite</a> (`type`) and MAY contain a cryptosuite
-identifier (`cryptosuite`). A single <em>digital proof</em> value
-represented as series of bytes is produced as output.
-          </p>
-
-          <ol class="algorithm">
-            <li>
-              Let |privateKeyBytes| be the result of retrieving the
-              private key bytes (or a signing interface enabling the use of the private key
-              bytes) associated with the verification method identified by the
-              |options|.|verificationMethod| value.
-            </li>
-            <li>
-Let `proofBytes` be the result of applying the signing algorithm defined in [[BIP340]], with `hashData` as the data to be signed using
-the private key specified by `privateKeyBytes`.
-`proofBytes` will be exactly 64 bytes in size.
-            </li>
-            <li>
-Return `proofBytes` as the <em>digital proof</em>.
-            </li>
-          </ol>
-
-        </section>
-        <section>
-          <h4>Proof Verification (bip340-jcs-2025)</h4>
-
-          <p>
-The following algorithm specifies how to verify a digital signature from
-a set of cryptographic hash data. This
-algorithm is designed to be used in conjunction with the algorithms defined
-in the Data Integrity [[VC-DATA-INTEGRITY]] specification,
-<a data-cite="vc-data-integrity#algorithms">
-Section 4: Algorithms</a>. Required inputs are
-cryptographic hash data (`hashData`),
-a digital signature (`proofBytes`) and
-proof options (`options`). A <em>verification result</em>
-represented as a boolean value is produced as output.
-          </p>
-
-          <ol class="algorithm">
-            <li>
-Let `publicKeyBytes` be the result of retrieving the
-public key bytes associated with the
-`options`.`verificationMethod` value as described in the
-Data Integrity [[VC-DATA-INTEGRITY]] specification,
-<a data-cite="vc-data-integrity#algorithms">
-Section 4: Retrieving Cryptographic Material</a>.
-            </li>
-            <li>
-Let `verificationResult` be the result of applying the verification
-algorithm defined in [[BIP340]],
-with `hashData` as the data to be verified against the
-`proofBytes` using the public key specified by
-`publicKeyBytes`.
-            </li>
-            <li>
-Return `verificationResult` as the <em>verification result</em>.
-            </li>
-          </ol>
-
-        </section>
+        <p class="note" title="A proof with no @context member">
+The results of Verify Proof for `bip340-jcs-2025` differ from version 0.1.0 of
+this specification in one state: the proof has no `@context` member, and the
+document has one. Version 0.1.0 made the proof configuration from the proof as
+received. The Proof Configuration algorithm of [[VC-DATA-INTEGRITY-1.1]] takes
+`@context` from the document. If the signer signed a proof configuration with
+no `@context` member, version 0.1.0 gave `true`, and the result is now `false`.
+If the signer signed a proof configuration with the `@context` of the
+document, version 0.1.0 gave `false`, and the result is now `true`. Create
+Proof does not make a proof in this state: it copies the `@context` member of
+the document into the proof.
+        </p>
       </section>
 
     </section>
@@ -1126,8 +775,8 @@ Return `verificationResult` as the <em>verification result</em>.
 
       <p>
         To create a proof, the signers use the signing algorithm specified by
-        [[BIP327]] or [[BIP445]], rather than the [[BIP340]] signing algorithm in
-        the cryptosuite's Proof Serialization algorithm.
+        [[BIP327]] or [[BIP445]], rather than the BIP340 Sign algorithm in the
+        cryptosuite's signature function (Section [[[#signature-function]]]).
       </p>
 
       <p class="note">
@@ -1912,12 +1561,17 @@ compute the BIP340 Schnorr signature, and then base58-btc encode the signature. 
         data-include="TestVectors/bip340-jcs-2025/sigBTC58JCS.txt" data-include-format="text"></pre>
 
         <p>
-Assemble the signed credential with the following two steps:
+Assemble the signed credential with the following three steps:
 	</p>
         <ol>
           <li>
 Add the <code>proofValue</code> field with the previously computed base58-btc
 value to the proof options document.
+          </li>
+          <li>
+Set the proof options <code>@context</code> field to the value of the
+<var>unsecuredDocument.@context</var>, since `bip340-jcs-2025` sets
+|injectContext| to `true`.
           </li>
           <li>
 Set the <code>proof</code> field of the credential to the augmented proof
@@ -2079,6 +1733,22 @@ to produce the final signed document as shown below.
 This section contains the substantive changes that have been made to this
 specification over time.
       </p>
+
+      <p>
+Changes since
+<a href="https://github.com/dcdpr/data-integrity-bip340/tree/v0.1.0">version
+0.1.0</a>:
+      </p>
+
+      <ul>
+        <li>
+The `bip340-rdfc-2025` and `bip340-jcs-2025` cryptosuites use the Cryptosuite
+Common Algorithms of [[VC-DATA-INTEGRITY-1.1]]. They replace the algorithms
+that version 0.1.0 defined for each cryptosuite. For `bip340-jcs-2025`, the
+verification result changes for a proof that has no `@context` member on a
+document that has one.
+        </li>
+      </ul>
 
       <!-- <p>
 Changes since the
