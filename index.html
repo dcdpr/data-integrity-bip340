@@ -3,93 +3,35 @@
   <head>
     <title>Data Integrity BIP340 Cryptosuites v0.1</title>
     <meta http-equiv="Content-Type" content="text/html;charset=utf-8" />
-    <!--
-      === NOTA BENE ===
-      For the three scripts below, if your spec resides on dev.w3 you can check them
-      out in the same tree and use relative links so that they'll work offline,
-     -->
     <script src="https://www.w3.org/Tools/respec/respec-w3c" class="remove"></script>
     <script class="remove" src="https://w3c.github.io/vc-data-integrity/common.js"></script>
 
     <script type="text/javascript" class="remove">
       var respecConfig = {
         subtitle: "Achieving Data Integrity using BIP340",
-        // specification status (e.g. WD, LCWD, NOTE, etc.). If in doubt use ED.
+        // "unofficial" until a standards body adopts this specification.
         specStatus: "unofficial",
-
-        // the specification's short name, as in http://www.w3.org/TR/short-name/
         shortName: "vc-di-bip340",
-        group: "credentials",
-
-        // if you wish the publication date to be other than today, set this
-        // publishDate:  "2024-11-05",
-
-        // if there is a previously published draft, uncomment this and set its YYYY-MM-DD date
-        // and its maturity status
-        // previousPublishDate:  "1977-03-15",
-        // previousMaturity:  "WD",
-
-        // if there a publicly available Editor's Draft, this is the link
-        edDraftURI: "https://dcdpr.github.io/data-integrity-schnorr-secp256k1/",
+        edDraftURI: "https://dcdpr.github.io/data-integrity-bip340/",
         latestVersion: null,
-        // if this is a LCWD, uncomment and set the end of its review period
-        // implementationReportURI: "https://w3c.github.io/vc-di-eddsa-test-suite/",
-        // crEnd: "2024-12-05",
-
-        // if you want to have extra CSS, append them to this list
-        // it is recommended that the respec.css stylesheet be kept
-        //extraCSS:             ["spec.css", "prettify.css"],
-
-        // editors, add as many as you like
-        // only "name" is required
         editors: [{
-          name: "Will Abramson",
-          url: "https://drwip.com",
+          name: "Dan Pape",
           company: "Digital Contract Design",
-          companyURL: "https://contract.design/",
-          w3cid: 107490
-        }, 
-        // {
-        //   name: "Dmitri Zagidulin",
-        //   url: "https://www.linkedin.com/in/dzagidulin/",
-        //   company: "MIT Digital Credentials Consortium",
-        //   companyURL: "https://digitalcredentials.mit.edu/",
-        //   w3cid: 86708
-        // }, {
-        //   name: "Greg Bernstein", url: "https://www.grotto-networking.com/",
-        //   company: "Invited Expert", w3cid: 140479
-        // }, {
-        //   name: "Sebastian Crane", url: "https://github.com/seabass-labrax",
-        //   company: "Invited Expert", w3cid: 140132
-        // }
-      ],
-
+          companyURL: "https://contract.design/"
+        }],
         authors: [{
           name: "Will Abramson",
           url: "https://drwip.com",
           company: "Digital Contract Design",
           companyURL: "https://contract.design/",
           w3cid: 107490
-        }, 
-        // {
-        //   name: "Manu Sporny", url: "https://www.linkedin.com/in/manusporny/",
-        //   company: "Digital Bazaar", companyURL: "https://digitalbazaar.com/",
-        //   w3cid: 41758
-        // }
-      ],
-
-        github: "https://github.com/dcdpr/data-integrity-schnorr-secp256k1/",
-
-        // URI of the patent status for this WG, for Rec-track documents
-        // !!!! IMPORTANT !!!!
-        // This is important for Rec-track documents, do not copy a patent URI from a random
-        // document unless you know what you're doing. If in doubt ask your friendly neighbourhood
-        // Team Contact.
-        // wgPatentURI:  "",
+        }, {
+          name: "Dan Pape",
+          company: "Digital Contract Design",
+          companyURL: "https://contract.design/"
+        }],
+        github: "https://github.com/dcdpr/data-integrity-bip340/",
         maxTocLevel: 4,
-        /*preProcess: [ webpayments.preProcess ],
-        alternateFormats: [ {uri: "diff-20111214.html", label: "diff to previous version"} ],
-        */
         localBiblio: {
           "VC-DATA-INTEGRITY-1.1": {
             title: "Verifiable Credential Data Integrity 1.1",
@@ -107,15 +49,6 @@
             title: "Multicodec",
             href: "https://github.com/multiformats/multicodec/",
           },
-          Taming_EdDSAs: {
-            title: "Taming the many EdDSAs",
-            href: "https://eprint.iacr.org/2020/1244",
-            authors: ["Konstantinos Chalkias", "François Garillot", "Valeria Nikolaenko"],
-            date: "2020",
-            publisher: "Cryptology ePrint Archive, Paper 2020/1244",
-            doi: "10.1007/978-3-030-64357-7_4"
-          },
-
           BIP340: {
             authors: ["Pieter Wuille", "Jonas Nick", "Tim Ruffing"],
             title: "Schnorr Signatures for secp256k1",
@@ -144,13 +77,6 @@
             publisher: "Internet Research Task Force",
             date: "2024-06-28",
             href: "https://datatracker.ietf.org/doc/rfc9591/"
-          },
-          Provable_Ed25519: {
-            authors: ["Jacqueline Brendel", "Cas Cremers", "Dennis Jackson", "Mang Zhao"],
-            title: "The Provable Security of Ed25519: Theory and Practice",
-            publisher: "Cryptology ePrint Archive, Paper 2020/823",
-            date: "2020",
-            href: "https://eprint.iacr.org/2020/823"
           }
         },
         xref: ["INFRA", "VC-DATA-MODEL-2.0", "VC-DATA-INTEGRITY"],
@@ -248,11 +174,6 @@ removed before the transition to W3C Proposed Recommendation.
 This specification defines two cryptographic suites for the purpose of creating
 and verifying proofs for Schnorr signatures over secp256k1 as defined in [[BIP340]] in conformance with the
 Data Integrity [[VC-DATA-INTEGRITY]] specification.
-
-<!-- The approach is
-accepted by the U.S. National Institute of Standards in the latest [[FIPS-186-5]]
-publication and meets U.S. Federal Information Processing requirements when
-using cryptography to secure digital information. -->
       </p>
       <p>
 The suites described in this specification use the RDF Dataset Canonicalization
