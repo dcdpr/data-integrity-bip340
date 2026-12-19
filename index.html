@@ -1445,43 +1445,44 @@ equal to the value in the example "Hash of Canonical Credential without Proof (h
         data-include="TestVectors/bip340-rdfc-2025/docHashDataInt.txt" data-include-format="text"></pre>
 
         <p>
-The next step is to take the proof options document, convert it to canonical form,
-and obtain its hash, as shown in the next three examples.
+The next step is to take the proof configuration, convert it to canonical form,
+and obtain its hash, as shown in the next three examples. The proof
+configuration is the proof options with the `@context` of the credential.
         </p>
 
-        <pre class="example nohighlight" title="Proof Options Document"
+        <pre class="example nohighlight" title="Proof Configuration"
         data-include="TestVectors/bip340-rdfc-2025/proofConfigDataInt.json" data-include-format="text"></pre>
 
-        <pre class="example nohighlight" title="Canonical Proof Options Document"
+        <pre class="example nohighlight" title="Canonical Proof Configuration"
         data-include="TestVectors/bip340-rdfc-2025/proofCanonDataInt.txt" data-include-format="text"></pre>
 
         <p class="note">
 Each N-Quad in the previous example ends with a line feed (U+000A), also the
 last N-Quad. The rendered example does not show the last line feed, but the
 hash input includes it. Without the last line feed, the SHA-256 hash is not
-equal to the value in the example "Hash of Canonical Proof Options Document (hex)".
+equal to the value in the example "Hash of Canonical Proof Configuration (hex)".
         </p>
 
-        <pre class="example nohighlight" title="Hash of Canonical Proof Options Document (hex)"
+        <pre class="example nohighlight" title="Hash of Canonical Proof Configuration (hex)"
         data-include="TestVectors/bip340-rdfc-2025/proofHashDataInt.txt" data-include-format="text"></pre>
 
         <p>
-Finally, we concatenate the hash of the proof options followed by the hash of the credential without proof. The result is the hash data (|hashData|).
+Finally, we concatenate the hash of the proof configuration followed by the hash of the credential without proof. The result is the hash data (|hashData|).
 We apply SHA-256 to |hashData| to get the BIP340 message `m`, use the secret key to
 compute the BIP340 Schnorr signature of `m`, and then base58-btc encode the signature. These signatures have been created with an auxiliary random value of 
 "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF", so they can be deterministically reproduced.
         </p>
 
-        <pre class="example nohighlight" title="Combine hashes of Proof Options and Credential (hex)"
+        <pre class="example nohighlight" title="hashData: Hashes of Proof Configuration and Credential (hex)"
         data-include="TestVectors/bip340-rdfc-2025/combinedHashDataInt.txt" data-include-format="text"></pre>
 
-        <pre class="example nohighlight" title="SHA256 hash of the combined hashes of Proof Options and Credential (hex)"
+        <pre class="example nohighlight" title="BIP340 Message m: SHA-256 Hash of hashData (hex)"
         data-include="TestVectors/bip340-rdfc-2025/finalHashDataInt.txt" data-include-format="text"></pre>
 
-        <pre class="example nohighlight" title="Signature of Final Hash (hex)"
+        <pre class="example nohighlight" title="Signature of m (hex)"
         data-include="TestVectors/bip340-rdfc-2025/sigHexDataInt.txt" data-include-format="text"></pre>
 
-        <pre class="example nohighlight" title="Signature of Final Hash base58-btc"
+        <pre class="example nohighlight" title="Signature of m base58-btc"
         data-include="TestVectors/bip340-rdfc-2025/sigBTC58DataInt.txt" data-include-format="text"></pre>
 
         <p>Assemble the signed credential with the following two steps:</p>
@@ -1530,36 +1531,37 @@ to canonical form, and then hashed, as shown in the following three examples.
         data-include="TestVectors/bip340-jcs-2025/docHashJCS.txt" data-include-format="text"></pre>
 
         <p>
-The next step is to take the proof options document, convert it to canonical form,
-and obtain its hash, as shown in the next three examples.
+The next step is to take the proof configuration, convert it to canonical form,
+and obtain its hash, as shown in the next three examples. The proof
+configuration is the proof options with the `@context` of the credential.
         </p>
 
-        <pre class="example nohighlight" title="Proof Options Document"
+        <pre class="example nohighlight" title="Proof Configuration"
         data-include="TestVectors/bip340-jcs-2025/proofConfigJCS.json" data-include-format="text"></pre>
 
-        <pre class="example nohighlight" title="Canonical Proof Options Document"
+        <pre class="example nohighlight" title="Canonical Proof Configuration"
         data-include="TestVectors/bip340-jcs-2025/proofCanonJCS.txt" data-include-format="text"></pre>
 
-        <pre class="example nohighlight" title="Hash of Canonical Proof Options Document (hex)"
+        <pre class="example nohighlight" title="Hash of Canonical Proof Configuration (hex)"
         data-include="TestVectors/bip340-jcs-2025/proofHashJCS.txt" data-include-format="text"></pre>
 
         <p>
-Finally, we concatenate the hash of the proof options followed by the hash of the credential without proof. The result is the hash data (|hashData|).
+Finally, we concatenate the hash of the proof configuration followed by the hash of the credential without proof. The result is the hash data (|hashData|).
 We apply SHA-256 to |hashData| to get the BIP340 message `m`, use the secret key to
 compute the BIP340 Schnorr signature of `m`, and then base58-btc encode the signature. These signatures have been created with an auxiliary random value of 
 "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF", so they can be deterministically reproduced.
         </p>
 
-        <pre class="example nohighlight" title="Combine hashes of Proof Options and Credential (hex)"
+        <pre class="example nohighlight" title="hashData: Hashes of Proof Configuration and Credential (hex)"
         data-include="TestVectors/bip340-jcs-2025/combinedHashJCS.txt" data-include-format="text"></pre>
 
-        <pre class="example nohighlight" title="SHA256 hash of the combined hashes of Proof Options and Credential (hex)"
+        <pre class="example nohighlight" title="BIP340 Message m: SHA-256 Hash of hashData (hex)"
         data-include="TestVectors/bip340-jcs-2025/finalHashJCS.txt" data-include-format="text"></pre>
 
-        <pre class="example nohighlight" title="Signature of Final Hash (hex)"
+        <pre class="example nohighlight" title="Signature of m (hex)"
         data-include="TestVectors/bip340-jcs-2025/sigHexJCS.txt" data-include-format="text"></pre>
 
-        <pre class="example nohighlight" title="Signature of Final Hash base58-btc"
+        <pre class="example nohighlight" title="Signature of m base58-btc"
         data-include="TestVectors/bip340-jcs-2025/sigBTC58JCS.txt" data-include-format="text"></pre>
 
         <p>
