@@ -1412,9 +1412,9 @@ signature mechanism.
       <section>
         <h3>Representation: bip340-rdfc-2025</h3>
         <p>
-The signer needs to generate a private/public key pair with the private key used
+The signer needs to generate a secret/public key pair with the secret key used
 for signing and the public key made available for verification. The
-representation of the public key and the representation of the private key
+representation of the public key and the representation of the secret key
 are shown below.
         </p>
         <pre class="example nohighlight" title="Private and Public keys for Signature" data-include="TestVectors/keyPair.json"
@@ -1466,8 +1466,9 @@ equal to the value in the example "Hash of Canonical Proof Options Document (hex
         data-include="TestVectors/bip340-rdfc-2025/proofHashDataInt.txt" data-include-format="text"></pre>
 
         <p>
-Finally, we concatenate the hash of the proof options followed by the hash of the credential without proof, hash the concatenation and use the private key with the final hash to
-compute the BIP340 Schnorr signature, and then base58-btc encode the signature. These signatures have been created with an auxilary random value of 
+Finally, we concatenate the hash of the proof options followed by the hash of the credential without proof. The result is the hash data (|hashData|).
+We apply SHA-256 to |hashData| to get the BIP340 message `m`, use the secret key to
+compute the BIP340 Schnorr signature of `m`, and then base58-btc encode the signature. These signatures have been created with an auxiliary random value of 
 "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF", so they can be deterministically reproduced.
         </p>
 
@@ -1501,9 +1502,9 @@ option document.
       <section>
         <h3>Representation: bip340-jcs-2025</h3>
         <p>
-The signer needs to generate a private/public key pair with the private key used
+The signer needs to generate a secret/public key pair with the secret key used
 for signing and the public key made available for verification. The
-representation of the public key, and the representation of the private key
+representation of the public key, and the representation of the secret key
 are shown below.
         </p>
         <pre class="example nohighlight" title="Private and Public keys for Signature">
@@ -1543,8 +1544,9 @@ and obtain its hash, as shown in the next three examples.
         data-include="TestVectors/bip340-jcs-2025/proofHashJCS.txt" data-include-format="text"></pre>
 
         <p>
-Finally, we concatenate the hash of the proof options followed by the hash of the credential without proof, hash the concatenation and use the private key with the final hash to
-compute the BIP340 Schnorr signature, and then base58-btc encode the signature. These signatures have been created with an auxilary random value of 
+Finally, we concatenate the hash of the proof options followed by the hash of the credential without proof. The result is the hash data (|hashData|).
+We apply SHA-256 to |hashData| to get the BIP340 message `m`, use the secret key to
+compute the BIP340 Schnorr signature of `m`, and then base58-btc encode the signature. These signatures have been created with an auxiliary random value of 
 "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF", so they can be deterministically reproduced.
         </p>
 
@@ -1589,10 +1591,10 @@ option document.
 Proof sets and chains are defined in the [[VC-DATA-INTEGRITY]]. We
 provide test vectors showing the creation of proof sets and chains with the
 `bip340-rdfc-2025` cryptosuite. Multiple signers can be involved in the generation
-of proof sets and chains so multiple public/private key pairs are needed. These
+of proof sets and chains so multiple public/secret key pairs are needed. These
 are shown below.
         </p>
-        <pre class="example nohighlight" title="Public and Private Key Pairs" data-include="TestVectors/proof-set-chain/multiKeyPairs.json"
+        <pre class="example nohighlight" title="Public and Secret Key Pairs" data-include="TestVectors/proof-set-chain/multiKeyPairs.json"
         data-include-format="text"></pre>
         <p>
 The original unsigned credential is shown below:
@@ -1614,7 +1616,7 @@ is shown below. Note that it does not include a `previousProof` attribute since
 we are constructing a proof set and not a chain. In addition, we will be using
 `keyPair2` for signing.
           </p>
-          <pre class="example nohighlight" title="Proof Options for Set" data-include="TestVectors/proof-set-chain/proofSetConfig2.json"
+          <pre class="example nohighlight" title="Proof Options for Proof Set" data-include="TestVectors/proof-set-chain/proofSetConfig2.json"
           data-include-format="text"></pre>
           <p>
 Per the algorithm of <a data-cite="VC-DATA-INTEGRITY#add-proof-set-chain">Add Proof Set/Chain</a> in [[VC-DATA-INTEGRITY]],
@@ -1622,12 +1624,12 @@ we create an array variable, `allProofs`, and add the proof from the
 starting document to it. Since there is no `previousProof` attribute, no
 modification of `unsignedDocument` is needed prior to computing the signed proof
 in step 7 of <a data-cite="VC-DATA-INTEGRITY#add-proof-set-chain">Add Proof Set/Chain</a> in
-[[VC-DATA-INTEGRITY]]. The signed proof configuration is shown below.
+[[VC-DATA-INTEGRITY]]. The signed proof options are shown below.
           </p>
           <pre class="example nohighlight" title="Signed Proof Options" data-include="TestVectors/proof-set-chain/proofSetConfigSigned2.json"
           data-include-format="text"></pre>
           <p>
-The signed proof `options` above gets appended to the `allProofs`
+The signed proof options above get appended to the `allProofs`
 variable, which then gets set as the `proof` attribute of the unsigned document
 to produce the final signed document as shown below.
           </p>
@@ -1652,7 +1654,7 @@ The `options` input to <a data-cite="VC-DATA-INTEGRITY#add-proof-set-chain">Add 
 is shown below. Note that it includes a `previousProof` attribute since we are
 constructing a proof chain.
           </p>
-          <pre class="example nohighlight" title="Options for Proof Chain" data-include="TestVectors/proof-set-chain/proofChainConfig1.json"
+          <pre class="example nohighlight" title="Proof Options for Proof Chain" data-include="TestVectors/proof-set-chain/proofChainConfig1.json"
           data-include-format="text"></pre>
           <p>
 Per the algorithm of <a data-cite="VC-DATA-INTEGRITY#add-proof-set-chain">Add Proof Set/Chain</a> in [[VC-DATA-INTEGRITY]],
@@ -1668,12 +1670,12 @@ produces the document shown below.
           <p>
 In step 7, we use the previous document (unsecured document with previous proofs
 added to it) to compute the `proofValue` attribute. This gives the signed
-configuration options (proof) shown below:
+proof options shown below:
           </p>
-          <pre class="example nohighlight" title="Signed Configuration Options (proof)" data-include="TestVectors/proof-set-chain/proofChainConfigSigned1.json"
+          <pre class="example nohighlight" title="Signed Proof Options (Proof Chain)" data-include="TestVectors/proof-set-chain/proofChainConfigSigned1.json"
           data-include-format="text"></pre>
           <p>
-The signed proof `options` above gets appended to the `allProofs`
+The signed proof options above get appended to the `allProofs`
 variable, which then gets set as the `proof` attribute of the unsigned document
 to produce the final signed document as shown below.
           </p>
@@ -1695,7 +1697,7 @@ The `options` input to <a data-cite="VC-DATA-INTEGRITY#add-proof-set-chain">Add 
 is shown below. Note that it includes a `previousProof` attribute since we are
 constructing a proof chain, however this time it is a single value.
           </p>
-          <pre class="example nohighlight" title="Options for Extended Proof Chain" data-include="TestVectors/proof-set-chain/proofChainConfig2.json"
+          <pre class="example nohighlight" title="Proof Options for Extended Proof Chain" data-include="TestVectors/proof-set-chain/proofChainConfig2.json"
           data-include-format="text"></pre>
           <p>
 Per the algorithm of <a data-cite="VC-DATA-INTEGRITY#add-proof-set-chain">Add Proof Set/Chain</a> in [[VC-DATA-INTEGRITY]],
@@ -1711,12 +1713,12 @@ produces the document shown below.
           <p>
 In step 7, we use the previous document (unsecured document with previous proofs
 added to it) to compute the `proofValue` attribute. This gives the signed
-configuration options (proof) shown below:
+proof options shown below:
           </p>
-          <pre class="example nohighlight" title="Signed Configuration Options (Extended)" data-include="TestVectors/proof-set-chain/proofChainConfigSigned2.json"
+          <pre class="example nohighlight" title="Signed Proof Options (Extended Proof Chain)" data-include="TestVectors/proof-set-chain/proofChainConfigSigned2.json"
           data-include-format="text"></pre>
           <p>
-The signed proof `options` above gets appended to the `allProofs`
+The signed proof options above get appended to the `allProofs`
 variable, which then gets set as the `proof` attribute of the unsigned document
 to produce the final signed document as shown below.
           </p>
