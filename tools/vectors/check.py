@@ -214,11 +214,16 @@ def jcs(doc) -> bytes:
 
 
 def hashes(canonical_proof_config: bytes, transformed_document: bytes) -> dict:
-    """Hashing (index.html, both suites): hashData = SHA-256(proofConfigHash || transformedDocumentHash)."""
+    """Hashing and the BIP340 message (index.html, both suites).
+
+    hashData = proofConfigHash || transformedDocumentHash (64 bytes): the Hashing algorithm of
+    VC Data Integrity 1.1 with the hash name SHA-256.
+    m = SHA-256(hashData) (32 bytes): the message of the signature function and the verification function.
+    """
     proof_hash = sha256(canonical_proof_config)
     doc_hash = sha256(transformed_document)
-    combined = proof_hash + doc_hash
-    return {'proofHash': proof_hash, 'docHash': doc_hash, 'combined': combined, 'hashData': sha256(combined)}
+    hash_data = proof_hash + doc_hash
+    return {'proofHash': proof_hash, 'docHash': doc_hash, 'hashData': hash_data, 'm': sha256(hash_data)}
 
 
 def verify_libsecp(msg: bytes, xonly: bytes, sig: bytes) -> bool:
@@ -265,7 +270,7 @@ def verify_proof(document: dict, proof: dict) -> dict:
     sig = mb_decode(proof.get('proofValue'))
     require(len(sig) == 64, f'proofValue decodes to {len(sig)} bytes')
     xonly = vm_xonly(proof.get('verificationMethod'))
-    return {'libsecp': verify_libsecp(h['hashData'], xonly, sig), 'ref': verify_ref(h['hashData'], xonly, sig)}
+    return {'libsecp': verify_libsecp(h['m'], xonly, sig), 'ref': verify_ref(h['m'], xonly, sig)}
 
 
 def matching_proofs(previous, all_proofs):
@@ -416,11 +421,6 @@ class Run:
                     require(hexfile(key) == value, f'{name}: file {self.text(p[key]).strip()}, computed {value.hex()}')
                 return fn
 
-            def hash_data_file():
-                v = self.text(p['hashData']).strip().lower()
-                require(v == ctx['h']['hashData'].hex(), f'file holds {len(v) // 2} bytes, hashData is 32 bytes'
-                        + (' (the file holds combinedDocumentHashes)' if v == ctx['h']['combined'].hex() else ''), v)
-
             def aux():
                 stated = aux_table.get(p['sigHex'])
                 require(stated is not None, 'TestVectors/README.md states no aux_rand for this signature')
@@ -428,13 +428,13 @@ class Run:
                 ctx['aux'] = stated
 
             def verify(fn):
-                return lambda: require(fn(ctx['h']['hashData'], vm_xonly(ctx['vm']), ctx['sig']), 'signature does not verify')
+                return lambda: require(fn(ctx['h']['m'], vm_xonly(ctx['vm']), ctx['sig']), 'signature does not verify')
 
             def resign(fn):
                 def run():
                     stated = aux_table.get(p['sigHex'])
                     require(stated is not None, 'TestVectors/README.md states no aux_rand')
-                    require(fn(ctx['h']['hashData'], ctx['secret'], stated) == ctx['sig'], 'new signature differs')
+                    require(fn(ctx['h']['m'], ctx['secret'], stated) == ctx['sig'], 'new signature differs')
                 return run
 
             def proof_value():
@@ -463,10 +463,12 @@ class Run:
             self.check(f'S-PROOF-CANON:{suite}', [p['proofCanon']], proof_canon)
             self.check(f'S-PROOF-HASH:{suite}', [p['proofHash']], equal_hex('proofHash', ctx['h']['proofHash'], 'proofHash'))
             self.check(f'S-COMBINED:{suite}', [p['combined']],
-                       equal_hex('combined', ctx['h']['combined'], 'proofConfigHash || transformedDocumentHash'))
-            self.check(f'S-FINAL-HASH:{suite}', [p['final']], equal_hex('final', ctx['h']['hashData'], 'hashData'))
+                       equal_hex('combined', ctx['h']['hashData'],
+                                 'hashData (proofConfigHash || transformedDocumentHash)'))
+            self.check(f'S-FINAL-HASH:{suite}', [p['final']], equal_hex('final', ctx['h']['m'], 'm (SHA-256 of hashData)'))
             if 'hashData' in p:
-                self.check(f'S-HASHDATA-FILE:{suite}', [p['hashData']], hash_data_file)
+                self.check(f'S-HASHDATA-FILE:{suite}', [p['hashData']],
+                           equal_hex('hashData', ctx['h']['hashData'], 'hashData'))
             self.check(f'S-AUX:{suite}', [p['aux'], 'README.md'], aux)
             self.check(f'S-VERIFY-LIBSECP:{suite}', [p['sigHex']], verify(verify_libsecp))
             self.check(f'S-VERIFY-REF:{suite}', [p['sigHex']], verify(verify_ref))
@@ -514,8 +516,8 @@ class Run:
             def p_temp(files=files, input_doc=input_doc):
                 require(input_doc() == self.json(files['temp']), 'temporary document differs from its rebuild')
 
-            def hash_data(input_doc=input_doc, options=options):
-                return proof_hashes(input_doc(), options())['hashData']
+            def message(input_doc=input_doc, options=options):
+                return proof_hashes(input_doc(), options())['m']
 
             def sig(signed_options=signed_options):
                 return mb_decode(signed_options()['proofValue'])
@@ -523,16 +525,16 @@ class Run:
             def p_proof_value(signed_options=signed_options, sig=sig):
                 require(len(sig()) == 64, 'proofValue is not z + base58btc of 64 bytes')
 
-            def p_verify(fn, hash_data=hash_data, sig=sig, options=options):
-                return lambda: require(fn(hash_data(), vm_xonly(options()['verificationMethod']), sig()),
+            def p_verify(fn, message=message, sig=sig, options=options):
+                return lambda: require(fn(message(), vm_xonly(options()['verificationMethod']), sig()),
                                        'signature does not verify')
 
-            def p_reproduce(files=files, key=key, hash_data=hash_data, sig=sig):
+            def p_reproduce(files=files, key=key, message=message, sig=sig):
                 stated = aux_table.get(files['signed'])
                 require(stated is not None, 'TestVectors/README.md states no aux_rand (not known)', 'no aux_rand')
                 pair = self.json(PSC + 'multiKeyPairs.json')[key]
                 secret = secret_key(pair.get('secretKeyMultibase', pair.get('privateKeyMultibase')))
-                require(sign_libsecp(hash_data(), secret, stated) == sig(), 'new signature differs', stated.hex())
+                require(sign_libsecp(message(), secret, stated) == sig(), 'new signature differs', stated.hex())
 
             def p_signed_doc(files=files, prior=prior, signed_options=signed_options):
                 doc = self.json('unsigned.json')

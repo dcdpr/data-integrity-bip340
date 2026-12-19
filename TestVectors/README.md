@@ -16,7 +16,7 @@ venv/bin/python -I -B tools/vectors/check.py --root . --known-failures tools/vec
 
 The check makes no network request. The first lines of `tools/vectors/check.py` describe the assertions and the results.
 
-`tools/vectors/known-failures.json` lists the known defects of these files: the member name `privateKeyMultibase` in the 5 key pairs, 3 key pairs in which the first byte of the public key does not agree with the secret key, the content of `hashDataJCS.txt`, and 4 signatures with no recorded `aux_rand`. Each entry is one defect, with the value that each of its assertions gives now. The check fails if a listed assertion passes, or if it fails with a different value. Thus the change that corrects a defect must remove the entry of that defect.
+`tools/vectors/known-failures.json` lists the known defects of these files: the member name `privateKeyMultibase` in the 5 key pairs, 3 key pairs in which the first byte of the public key does not agree with the secret key, and 4 signatures with no recorded `aux_rand`. Each entry is one defect, with the value that each of its assertions gives now. The check fails if a listed assertion passes, or if it fails with a different value. Thus the change that corrects a defect must remove the entry of that defect.
 
 The `PIN` assertions compare 9 values of the 2025 cryptosuites with the values in `tools/vectors/check.py`. These are the values of the files at commit `1202bcc`. A `PIN` assertion cannot be a known failure. A change to a pinned value needs a new cryptosuite identifier.
 
@@ -40,14 +40,14 @@ All paths are relative to this directory.
 | The proof configuration, with the `@context` of the document. | `bip340-rdfc-2025/proofConfigDataInt.json` | `bip340-jcs-2025/proofConfigJCS.json` |
 | The canonical form of the proof configuration. | `bip340-rdfc-2025/proofCanonDataInt.txt` | `bip340-jcs-2025/proofCanonJCS.txt` |
 | SHA-256 of the canonical proof configuration (`proofConfigHash`), hex. | `bip340-rdfc-2025/proofHashDataInt.txt` | `bip340-jcs-2025/proofHashJCS.txt` |
-| `proofConfigHash` followed by `transformedDocumentHash` (64 bytes), hex. | `bip340-rdfc-2025/combinedHashDataInt.txt` | `bip340-jcs-2025/combinedHashJCS.txt` |
-| `hashData`: SHA-256 of the combined value (32 bytes), hex. This value is the signed message. | `bip340-rdfc-2025/finalHashDataInt.txt` | `bip340-jcs-2025/finalHashJCS.txt` |
+| `hashData`: `proofConfigHash` followed by `transformedDocumentHash` (64 bytes), hex. | `bip340-rdfc-2025/combinedHashDataInt.txt` | `bip340-jcs-2025/combinedHashJCS.txt` |
+| The BIP340 message `m`: SHA-256 of `hashData` (32 bytes), hex. This value is the signed message. | `bip340-rdfc-2025/finalHashDataInt.txt` | `bip340-jcs-2025/finalHashJCS.txt` |
 | The BIP340 `aux_rand` of the signature, hex. | `bip340-rdfc-2025/randomAuxHexDataInt.txt` | `bip340-jcs-2025/randomAuxHexJCS.txt` |
 | The 64-byte BIP340 signature, hex. | `bip340-rdfc-2025/sigHexDataInt.txt` | `bip340-jcs-2025/sigHexJCS.txt` |
 | The `proofValue`: `z` and the base58btc encoding of the signature. | `bip340-rdfc-2025/sigBTC58DataInt.txt` | `bip340-jcs-2025/sigBTC58JCS.txt` |
 | The signed credential. The `bip340-jcs-2025` proof keeps its `@context`. | `bip340-rdfc-2025/signedDataInt.json` | `bip340-jcs-2025/signedJCS.json` |
 
-`bip340-jcs-2025/hashDataJCS.txt` is a known defect: this file holds the 64-byte combined value, not `hashData`. Its content is equal to `combinedHashJCS.txt`.
+`bip340-jcs-2025/hashDataJCS.txt` holds `hashData` (64 bytes), hex. Its content is equal to `combinedHashJCS.txt`. The specification does not show this file.
 
 ### Proof sets and proof chains (bip340-rdfc-2025)
 
