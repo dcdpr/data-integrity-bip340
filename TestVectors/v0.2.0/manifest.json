@@ -1,0 +1,820 @@
+{
+  "set": "v0.2.0",
+  "description": "Test vectors of the cryptosuites bip340-rdfc-2025 and bip340-jcs-2025. See README.md for the members of a case.",
+  "keys": "keys.json",
+  "cases": [
+    {
+      "id": "rdfc-even-key",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "The base case. The public key has an even Y coordinate. The aux_rand is 32 bytes 00.",
+      "secured": "cases/rdfc-even-key/secured.json",
+      "create": {
+        "document": "documents/credential.json",
+        "options": "cases/rdfc-even-key/options.json",
+        "transformedDocument": "cases/rdfc-even-key/transformedDocument.txt",
+        "canonicalProofConfig": "cases/rdfc-even-key/canonicalProofConfig.txt",
+        "trace": "cases/rdfc-even-key/trace.json",
+        "key": "key1",
+        "auxRand": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "verified": true
+    },
+    {
+      "id": "rdfc-odd-key",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "The public key has an odd Y coordinate. The aux_rand is 32 bytes FF.",
+      "secured": "cases/rdfc-odd-key/secured.json",
+      "create": {
+        "document": "documents/credential.json",
+        "options": "cases/rdfc-odd-key/options.json",
+        "transformedDocument": "cases/rdfc-odd-key/transformedDocument.txt",
+        "canonicalProofConfig": "cases/rdfc-odd-key/canonicalProofConfig.txt",
+        "trace": "cases/rdfc-odd-key/trace.json",
+        "key": "key2",
+        "auxRand": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      "verified": true
+    },
+    {
+      "id": "rdfc-no-created",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "The proof options have no created member.",
+      "secured": "cases/rdfc-no-created/secured.json",
+      "create": {
+        "document": "documents/credential.json",
+        "options": "cases/rdfc-no-created/options.json",
+        "transformedDocument": "cases/rdfc-no-created/transformedDocument.txt",
+        "canonicalProofConfig": "cases/rdfc-no-created/canonicalProofConfig.txt",
+        "trace": "cases/rdfc-no-created/trace.json",
+        "key": "key1",
+        "auxRand": "6744a8d713a4c41246d79e387849eb74f56b6bc0b99e8ed41d3b582d0b565a03"
+      },
+      "verified": true
+    },
+    {
+      "id": "rdfc-non-ascii",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "The document has text that is not ASCII. The hash input is the UTF-8 encoding of the canonical text, and no step normalizes the text.",
+      "secured": "cases/rdfc-non-ascii/secured.json",
+      "create": {
+        "document": "documents/credential-non-ascii.json",
+        "options": "cases/rdfc-non-ascii/options.json",
+        "transformedDocument": "cases/rdfc-non-ascii/transformedDocument.txt",
+        "canonicalProofConfig": "cases/rdfc-non-ascii/canonicalProofConfig.txt",
+        "trace": "cases/rdfc-non-ascii/trace.json",
+        "key": "key2",
+        "auxRand": "7af07c5be5206e29f098cc9990c9ccc4bb47443f92985e5b74919a23c0c7add2"
+      },
+      "verified": true
+    },
+    {
+      "id": "rdfc-parity-byte",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "The verification method gives the public key of key2 with the first byte 02, but the Y coordinate is odd (03). 3 key pairs of the v0.1.0 vectors have this form. The Verification Function uses only the last 32 bytes of the key data, so the proof verifies.",
+      "secured": "cases/rdfc-parity-byte/secured.json",
+      "create": {
+        "document": "documents/credential.json",
+        "options": "cases/rdfc-parity-byte/options.json",
+        "transformedDocument": "cases/rdfc-parity-byte/transformedDocument.txt",
+        "canonicalProofConfig": "cases/rdfc-parity-byte/canonicalProofConfig.txt",
+        "trace": "cases/rdfc-parity-byte/trace.json",
+        "key": "key2",
+        "auxRand": "60e429f62165f157aa762d8a0f21c74e2d86d25fd023eface74b42d647faed4a"
+      },
+      "verified": true
+    },
+    {
+      "id": "rdfc-minimal",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "A document with one context. The cases that add a context after the signing start from this case.",
+      "secured": "cases/rdfc-minimal/secured.json",
+      "create": {
+        "document": "documents/credential-minimal.json",
+        "options": "cases/rdfc-minimal/options.json",
+        "transformedDocument": "cases/rdfc-minimal/transformedDocument.txt",
+        "canonicalProofConfig": "cases/rdfc-minimal/canonicalProofConfig.txt",
+        "trace": "cases/rdfc-minimal/trace.json",
+        "key": "key1",
+        "auxRand": "f93c260eea8d211ff8c23e49149a703e0df53bfd2a218c07d91d7a9795ebae9f"
+      },
+      "verified": true
+    },
+    {
+      "id": "rdfc-options-with-context",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "The proof options have an @context member that is equal to the @context of the document. The proof keeps the member. The proof configuration takes @context from the document.",
+      "secured": "cases/rdfc-options-with-context/secured.json",
+      "create": {
+        "document": "documents/credential.json",
+        "options": "cases/rdfc-options-with-context/options.json",
+        "transformedDocument": "cases/rdfc-options-with-context/transformedDocument.txt",
+        "canonicalProofConfig": "cases/rdfc-options-with-context/canonicalProofConfig.txt",
+        "trace": "cases/rdfc-options-with-context/trace.json",
+        "key": "key1",
+        "auxRand": "55bb333a1484c5ccbd17af0e3c550676e10a4bc19b465816b5f4ba6774b63d6a"
+      },
+      "verified": true
+    },
+    {
+      "id": "rdfc-proof-context-order",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "The @context member of the proof changes after the signing, and the document does not change. Verify Proof does not read that member.",
+      "secured": "cases/rdfc-proof-context-order/secured.json",
+      "derivedFrom": "rdfc-options-with-context",
+      "change": "The values of proof.@context are in the opposite order.",
+      "verified": true
+    },
+    {
+      "id": "rdfc-document-context-extended",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "The @context of the document gets one more value after the signing. The new context changes no term of the document, so the RDF dataset of the document and of the proof configuration is the same, and the proof verifies.",
+      "secured": "cases/rdfc-document-context-extended/secured.json",
+      "derivedFrom": "rdfc-minimal",
+      "change": "The @context of the document has one more value at the end.",
+      "verified": true
+    },
+    {
+      "id": "rdfc-document-context-order",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "The order of the @context values of the document changes after the signing. For these 2 contexts the order changes no term, so the RDF dataset is the same, and the proof verifies.",
+      "secured": "cases/rdfc-document-context-order/secured.json",
+      "derivedFrom": "rdfc-even-key",
+      "change": "The values of the @context of the document are in the opposite order.",
+      "verified": true
+    },
+    {
+      "id": "rdfc-member-order",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "The member order of the JSON text changes after the signing. The canonical forms do not change, so the proof verifies.",
+      "secured": "cases/rdfc-member-order/secured.json",
+      "derivedFrom": "rdfc-even-key",
+      "change": "The members of the document and the members of the proof are in the opposite order.",
+      "verified": true
+    },
+    {
+      "id": "rdfc-document-changed",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "A value of the document changes after the signing.",
+      "secured": "cases/rdfc-document-changed/secured.json",
+      "derivedFrom": "rdfc-even-key",
+      "change": "credentialSubject.alumniOf has another value.",
+      "verified": false,
+      "error": {
+        "step": "Verification Function, step 3: BIP340 Verify gives false",
+        "cause": "The document is not the signed document."
+      }
+    },
+    {
+      "id": "rdfc-proof-option-changed",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "A proof option changes after the signing.",
+      "secured": "cases/rdfc-proof-option-changed/secured.json",
+      "derivedFrom": "rdfc-even-key",
+      "change": "proof.created is one second later.",
+      "verified": false,
+      "error": {
+        "step": "Verification Function, step 3: BIP340 Verify gives false",
+        "cause": "The proof configuration is not the signed proof configuration."
+      }
+    },
+    {
+      "id": "rdfc-verification-method-changed",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "The verification method of the proof changes to another key after the signing.",
+      "secured": "cases/rdfc-verification-method-changed/secured.json",
+      "derivedFrom": "rdfc-even-key",
+      "change": "proof.verificationMethod names key3.",
+      "verified": false,
+      "error": {
+        "step": "Verification Function, step 3: BIP340 Verify gives false",
+        "cause": "The proof configuration is not the signed proof configuration, and the public key is not the key of the signer."
+      }
+    },
+    {
+      "id": "rdfc-wrong-secret-key",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "The signature is a signature of the secret key of key3, but the verification method names key1. The document and the proof configuration are the signed values.",
+      "secured": "cases/rdfc-wrong-secret-key/secured.json",
+      "create": {
+        "document": "documents/credential.json",
+        "options": "cases/rdfc-wrong-secret-key/options.json",
+        "transformedDocument": "cases/rdfc-wrong-secret-key/transformedDocument.txt",
+        "canonicalProofConfig": "cases/rdfc-wrong-secret-key/canonicalProofConfig.txt",
+        "trace": "cases/rdfc-wrong-secret-key/trace.json",
+        "key": "key3",
+        "auxRand": "a46602d62ae412465c2eff2a28bc2d435ae49800d59f882a324946fddd35ad08"
+      },
+      "verified": false,
+      "error": {
+        "step": "Verification Function, step 3: BIP340 Verify gives false",
+        "cause": "The public key of the verification method is not the key of the signer."
+      }
+    },
+    {
+      "id": "rdfc-cryptosuite-changed",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "The cryptosuite of the proof changes to the other cryptosuite after the signing.",
+      "secured": "cases/rdfc-cryptosuite-changed/secured.json",
+      "derivedFrom": "rdfc-even-key",
+      "change": "proof.cryptosuite is bip340-jcs-2025.",
+      "verified": false,
+      "error": {
+        "step": "Verification Function, step 3: BIP340 Verify gives false",
+        "cause": "The proof configuration and the canonical forms are not the signed values."
+      }
+    },
+    {
+      "id": "rdfc-signature-changed",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "One bit of the signature changes.",
+      "secured": "cases/rdfc-signature-changed/secured.json",
+      "derivedFrom": "rdfc-even-key",
+      "change": "The last bit of the signature is the opposite bit.",
+      "verified": false,
+      "error": {
+        "step": "Verification Function, step 3: BIP340 Verify gives false",
+        "cause": "The signature is not the signature of the message."
+      }
+    },
+    {
+      "id": "rdfc-signature-63-bytes",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "The proof bytes are too short.",
+      "secured": "cases/rdfc-signature-63-bytes/secured.json",
+      "derivedFrom": "rdfc-even-key",
+      "change": "proofValue encodes the first 63 bytes of the signature.",
+      "verified": false,
+      "error": {
+        "step": "Verification Function, step 3: BIP340 Verify gives false",
+        "cause": "The proof bytes have 63 bytes. A BIP340 signature has 64 bytes."
+      }
+    },
+    {
+      "id": "rdfc-signature-65-bytes",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "The proof bytes are too long.",
+      "secured": "cases/rdfc-signature-65-bytes/secured.json",
+      "derivedFrom": "rdfc-even-key",
+      "change": "proofValue encodes the signature and one more byte 00.",
+      "verified": false,
+      "error": {
+        "step": "Verification Function, step 3: BIP340 Verify gives false",
+        "cause": "The proof bytes have 65 bytes. A BIP340 signature has 64 bytes."
+      }
+    },
+    {
+      "id": "rdfc-proof-value-base64url",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "The proofValue has a Multibase encoding that is not base58-btc.",
+      "secured": "cases/rdfc-proof-value-base64url/secured.json",
+      "derivedFrom": "rdfc-even-key",
+      "change": "proofValue is the base64url-no-pad Multibase text (header u) of the same 64 bytes.",
+      "verified": false,
+      "error": {
+        "step": "Verify Proof, step 4: the proofValue is not a base58-btc Multibase value",
+        "cause": "The proofValue has the Multibase header u. The header of base58-btc is z."
+      }
+    },
+    {
+      "id": "rdfc-proof-set-1",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "The first proof of a proof set: P1 of key1. The proof member is one object.",
+      "secured": "cases/rdfc-proof-set-1/secured.json",
+      "create": {
+        "document": "documents/credential.json",
+        "options": "cases/rdfc-proof-set-1/options.json",
+        "transformedDocument": "cases/rdfc-proof-set-1/transformedDocument.txt",
+        "canonicalProofConfig": "cases/rdfc-proof-set-1/canonicalProofConfig.txt",
+        "trace": "cases/rdfc-proof-set-1/trace.json",
+        "key": "key1",
+        "auxRand": "c25a009c6d230f3ea30f9e63e287c3d89802a714b2402154c86ed2483e0d0c5a"
+      },
+      "verified": true
+    },
+    {
+      "id": "rdfc-proof-set-2",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "A proof set: P1 and P2 of key2. Each proof signs the document with no proof.",
+      "secured": "cases/rdfc-proof-set-2/secured.json",
+      "create": {
+        "document": "documents/credential.json",
+        "options": "cases/rdfc-proof-set-2/options.json",
+        "transformedDocument": "cases/rdfc-proof-set-2/transformedDocument.txt",
+        "canonicalProofConfig": "cases/rdfc-proof-set-2/canonicalProofConfig.txt",
+        "trace": "cases/rdfc-proof-set-2/trace.json",
+        "key": "key2",
+        "auxRand": "4190059f75ae6381a251fd4e898e780b9a57fe91e398a416cbbf90e1efb57d2f",
+        "addedTo": "rdfc-proof-set-1"
+      },
+      "verified": true,
+      "proofs": [
+        true,
+        true
+      ]
+    },
+    {
+      "id": "rdfc-proof-chain-1",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "A proof chain: P3 of key3 with previousProof as a list of 2 ids. P3 signs the document with P1 and P2.",
+      "secured": "cases/rdfc-proof-chain-1/secured.json",
+      "create": {
+        "document": "cases/rdfc-proof-chain-1/inputDocument.json",
+        "options": "cases/rdfc-proof-chain-1/options.json",
+        "transformedDocument": "cases/rdfc-proof-chain-1/transformedDocument.txt",
+        "canonicalProofConfig": "cases/rdfc-proof-chain-1/canonicalProofConfig.txt",
+        "trace": "cases/rdfc-proof-chain-1/trace.json",
+        "key": "key3",
+        "auxRand": "184236386745558bbb8acf808943f183956aa6a30a383688e67b2fcd50278dd8",
+        "addedTo": "rdfc-proof-set-2"
+      },
+      "verified": true,
+      "proofs": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "id": "rdfc-proof-chain-2",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "A longer proof chain: P4 of key4 with no id and with previousProof as one string. P4 signs the document with only P3.",
+      "secured": "cases/rdfc-proof-chain-2/secured.json",
+      "create": {
+        "document": "cases/rdfc-proof-chain-2/inputDocument.json",
+        "options": "cases/rdfc-proof-chain-2/options.json",
+        "transformedDocument": "cases/rdfc-proof-chain-2/transformedDocument.txt",
+        "canonicalProofConfig": "cases/rdfc-proof-chain-2/canonicalProofConfig.txt",
+        "trace": "cases/rdfc-proof-chain-2/trace.json",
+        "key": "key4",
+        "auxRand": "ffd75bc68e1c54645a9cbb0b30b41e7f836a878e344d6cd455e0f8549681e7ba",
+        "addedTo": "rdfc-proof-chain-1"
+      },
+      "verified": true,
+      "proofs": [
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "id": "rdfc-proof-chain-previous-changed",
+      "cryptosuite": "bip340-rdfc-2025",
+      "purpose": "A proof that a later proof names in previousProof changes. P2 does not verify. P3 does not verify, because P3 signs the document with P1 and P2. P1 and P4 verify.",
+      "secured": "cases/rdfc-proof-chain-previous-changed/secured.json",
+      "derivedFrom": "rdfc-proof-chain-2",
+      "change": "The created member of P2 is one second later.",
+      "verified": false,
+      "proofs": [
+        true,
+        false,
+        false,
+        true
+      ],
+      "error": {
+        "step": "Verification Function, step 3: BIP340 Verify gives false",
+        "cause": "P2 is not the signed proof, and the input document of P3 holds P2."
+      }
+    },
+    {
+      "id": "jcs-even-key",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The base case. The public key has an even Y coordinate. The aux_rand is 32 bytes 00.",
+      "secured": "cases/jcs-even-key/secured.json",
+      "create": {
+        "document": "documents/credential.json",
+        "options": "cases/jcs-even-key/options.json",
+        "transformedDocument": "cases/jcs-even-key/transformedDocument.txt",
+        "canonicalProofConfig": "cases/jcs-even-key/canonicalProofConfig.txt",
+        "trace": "cases/jcs-even-key/trace.json",
+        "key": "key1",
+        "auxRand": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "verified": true
+    },
+    {
+      "id": "jcs-odd-key",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The public key has an odd Y coordinate. The aux_rand is 32 bytes FF.",
+      "secured": "cases/jcs-odd-key/secured.json",
+      "create": {
+        "document": "documents/credential.json",
+        "options": "cases/jcs-odd-key/options.json",
+        "transformedDocument": "cases/jcs-odd-key/transformedDocument.txt",
+        "canonicalProofConfig": "cases/jcs-odd-key/canonicalProofConfig.txt",
+        "trace": "cases/jcs-odd-key/trace.json",
+        "key": "key2",
+        "auxRand": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      "verified": true
+    },
+    {
+      "id": "jcs-no-created",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The proof options have no created member.",
+      "secured": "cases/jcs-no-created/secured.json",
+      "create": {
+        "document": "documents/credential.json",
+        "options": "cases/jcs-no-created/options.json",
+        "transformedDocument": "cases/jcs-no-created/transformedDocument.txt",
+        "canonicalProofConfig": "cases/jcs-no-created/canonicalProofConfig.txt",
+        "trace": "cases/jcs-no-created/trace.json",
+        "key": "key1",
+        "auxRand": "64925417eb7ad4ea4cbea2a754c695871a00d4978d27988d7ea4d652f080b9c6"
+      },
+      "verified": true
+    },
+    {
+      "id": "jcs-non-ascii",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The document has text that is not ASCII. The hash input is the UTF-8 encoding of the canonical text, and no step normalizes the text.",
+      "secured": "cases/jcs-non-ascii/secured.json",
+      "create": {
+        "document": "documents/credential-non-ascii.json",
+        "options": "cases/jcs-non-ascii/options.json",
+        "transformedDocument": "cases/jcs-non-ascii/transformedDocument.txt",
+        "canonicalProofConfig": "cases/jcs-non-ascii/canonicalProofConfig.txt",
+        "trace": "cases/jcs-non-ascii/trace.json",
+        "key": "key2",
+        "auxRand": "54d7cb7301d6a82aa44a5d9cc6be5329d3eee8deee2115dd1415d43251b943da"
+      },
+      "verified": true
+    },
+    {
+      "id": "jcs-parity-byte",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The verification method gives the public key of key2 with the first byte 02, but the Y coordinate is odd (03). 3 key pairs of the v0.1.0 vectors have this form. The Verification Function uses only the last 32 bytes of the key data, so the proof verifies.",
+      "secured": "cases/jcs-parity-byte/secured.json",
+      "create": {
+        "document": "documents/credential.json",
+        "options": "cases/jcs-parity-byte/options.json",
+        "transformedDocument": "cases/jcs-parity-byte/transformedDocument.txt",
+        "canonicalProofConfig": "cases/jcs-parity-byte/canonicalProofConfig.txt",
+        "trace": "cases/jcs-parity-byte/trace.json",
+        "key": "key2",
+        "auxRand": "ca92ca9e975d84f38cb5c5a4f2413b1d85aa576967b547389a210129f032d960"
+      },
+      "verified": true
+    },
+    {
+      "id": "jcs-minimal",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "A document with one context. The cases that add a context after the signing start from this case.",
+      "secured": "cases/jcs-minimal/secured.json",
+      "create": {
+        "document": "documents/credential-minimal.json",
+        "options": "cases/jcs-minimal/options.json",
+        "transformedDocument": "cases/jcs-minimal/transformedDocument.txt",
+        "canonicalProofConfig": "cases/jcs-minimal/canonicalProofConfig.txt",
+        "trace": "cases/jcs-minimal/trace.json",
+        "key": "key1",
+        "auxRand": "9e05911218cdbd6f0d91af57819cfce440b9f9eb5418c084f97db880ee5eb6ae"
+      },
+      "verified": true
+    },
+    {
+      "id": "jcs-options-with-context",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The proof options have an @context member that is equal to the @context of the document. The proof keeps the member. The proof configuration takes @context from the document.",
+      "secured": "cases/jcs-options-with-context/secured.json",
+      "create": {
+        "document": "documents/credential.json",
+        "options": "cases/jcs-options-with-context/options.json",
+        "transformedDocument": "cases/jcs-options-with-context/transformedDocument.txt",
+        "canonicalProofConfig": "cases/jcs-options-with-context/canonicalProofConfig.txt",
+        "trace": "cases/jcs-options-with-context/trace.json",
+        "key": "key1",
+        "auxRand": "ed25604a509b7eaf1a8b9f9b8f292d6ee3df56e4d0a987f8e05f6bba4d9f5ef4"
+      },
+      "verified": true
+    },
+    {
+      "id": "jcs-no-context",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The document has no @context member, and the proof options have none. The proof and the proof configuration have no @context member.",
+      "secured": "cases/jcs-no-context/secured.json",
+      "create": {
+        "document": "documents/credential-no-context.json",
+        "options": "cases/jcs-no-context/options.json",
+        "transformedDocument": "cases/jcs-no-context/transformedDocument.txt",
+        "canonicalProofConfig": "cases/jcs-no-context/canonicalProofConfig.txt",
+        "trace": "cases/jcs-no-context/trace.json",
+        "key": "key1",
+        "auxRand": "72d0bc8cf2bda6b0bab37a0cc504904b45fbb25d5497ac0a646bc119af20378c"
+      },
+      "verified": true
+    },
+    {
+      "id": "jcs-no-context-options-with-context",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The document has no @context member, but the proof options have one. The proof and the proof configuration keep the member, so Create Proof signs it. Verify Proof gives false, because the document has no @context member.",
+      "secured": "cases/jcs-no-context-options-with-context/secured.json",
+      "create": {
+        "document": "documents/credential-no-context.json",
+        "options": "cases/jcs-no-context-options-with-context/options.json",
+        "transformedDocument": "cases/jcs-no-context-options-with-context/transformedDocument.txt",
+        "canonicalProofConfig": "cases/jcs-no-context-options-with-context/canonicalProofConfig.txt",
+        "trace": "cases/jcs-no-context-options-with-context/trace.json",
+        "key": "key1",
+        "auxRand": "e6b5fa0714d483d0af596ce932a9487452fef5c508a5b3bf3313c7fafb2bf9f9"
+      },
+      "verified": false,
+      "error": {
+        "step": "Verify Proof, step 5: the @context of the document does not start with the values of the @context of the proof",
+        "cause": "The proof has an @context member, and the document has none."
+      }
+    },
+    {
+      "id": "jcs-proof-context-removed",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The @context member of the proof is removed after the signing, and the document does not change. Verify Proof has no @context of the proof to compare. The proof configuration takes @context from the document, so the signed bytes are the same, and the proof verifies.",
+      "secured": "cases/jcs-proof-context-removed/secured.json",
+      "derivedFrom": "jcs-even-key",
+      "change": "The proof has no @context member.",
+      "verified": true,
+      "verifiedEarlierText": false
+    },
+    {
+      "id": "jcs-proof-context-order",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The order of the @context values of the proof changes after the signing, and the document does not change. The @context of the document does not start with the values of the proof in the same order.",
+      "secured": "cases/jcs-proof-context-order/secured.json",
+      "derivedFrom": "jcs-even-key",
+      "change": "The values of proof.@context are in the opposite order.",
+      "verified": false,
+      "error": {
+        "step": "Verify Proof, step 5: the @context of the document does not start with the values of the @context of the proof",
+        "cause": "The @context of the proof is not the signed value."
+      }
+    },
+    {
+      "id": "jcs-proof-context-extended",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The @context member of the proof gets one more value after the signing, and the document does not change. The @context of the document has one value, so it does not start with the 2 values of the proof.",
+      "secured": "cases/jcs-proof-context-extended/secured.json",
+      "derivedFrom": "jcs-minimal",
+      "change": "proof.@context has one more value at the end.",
+      "verified": false,
+      "error": {
+        "step": "Verify Proof, step 5: the @context of the document does not start with the values of the @context of the proof",
+        "cause": "The @context of the proof is not the signed value."
+      }
+    },
+    {
+      "id": "jcs-document-context-extended",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The @context of the document gets one more value after the signing. The @context of the document starts with the value of the proof, so Verify Proof uses the @context of the proof for the document. The signed bytes are the same, and the proof verifies. The verified document has the @context of the proof.",
+      "secured": "cases/jcs-document-context-extended/secured.json",
+      "derivedFrom": "jcs-minimal",
+      "change": "The @context of the document has one more value at the end.",
+      "verified": true
+    },
+    {
+      "id": "jcs-document-context-order",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The order of the @context values of the document changes after the signing. The @context of the document does not start with the values of the proof in the same order.",
+      "secured": "cases/jcs-document-context-order/secured.json",
+      "derivedFrom": "jcs-even-key",
+      "change": "The values of the @context of the document are in the opposite order.",
+      "verified": false,
+      "error": {
+        "step": "Verify Proof, step 5: the @context of the document does not start with the values of the @context of the proof",
+        "cause": "The @context of the document is not the signed value."
+      }
+    },
+    {
+      "id": "jcs-member-order",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The member order of the JSON text changes after the signing. The canonical forms do not change, so the proof verifies.",
+      "secured": "cases/jcs-member-order/secured.json",
+      "derivedFrom": "jcs-even-key",
+      "change": "The members of the document and the members of the proof are in the opposite order.",
+      "verified": true
+    },
+    {
+      "id": "jcs-document-changed",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "A value of the document changes after the signing.",
+      "secured": "cases/jcs-document-changed/secured.json",
+      "derivedFrom": "jcs-even-key",
+      "change": "credentialSubject.alumniOf has another value.",
+      "verified": false,
+      "error": {
+        "step": "Verification Function, step 3: BIP340 Verify gives false",
+        "cause": "The document is not the signed document."
+      }
+    },
+    {
+      "id": "jcs-proof-option-changed",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "A proof option changes after the signing.",
+      "secured": "cases/jcs-proof-option-changed/secured.json",
+      "derivedFrom": "jcs-even-key",
+      "change": "proof.created is one second later.",
+      "verified": false,
+      "error": {
+        "step": "Verification Function, step 3: BIP340 Verify gives false",
+        "cause": "The proof configuration is not the signed proof configuration."
+      }
+    },
+    {
+      "id": "jcs-verification-method-changed",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The verification method of the proof changes to another key after the signing.",
+      "secured": "cases/jcs-verification-method-changed/secured.json",
+      "derivedFrom": "jcs-even-key",
+      "change": "proof.verificationMethod names key3.",
+      "verified": false,
+      "error": {
+        "step": "Verification Function, step 3: BIP340 Verify gives false",
+        "cause": "The proof configuration is not the signed proof configuration, and the public key is not the key of the signer."
+      }
+    },
+    {
+      "id": "jcs-wrong-secret-key",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The signature is a signature of the secret key of key3, but the verification method names key1. The document and the proof configuration are the signed values.",
+      "secured": "cases/jcs-wrong-secret-key/secured.json",
+      "create": {
+        "document": "documents/credential.json",
+        "options": "cases/jcs-wrong-secret-key/options.json",
+        "transformedDocument": "cases/jcs-wrong-secret-key/transformedDocument.txt",
+        "canonicalProofConfig": "cases/jcs-wrong-secret-key/canonicalProofConfig.txt",
+        "trace": "cases/jcs-wrong-secret-key/trace.json",
+        "key": "key3",
+        "auxRand": "f189782aecbd6452fde1f13d3f6057c56bfe4fdba5c9af82e520540bfbca4bf8"
+      },
+      "verified": false,
+      "error": {
+        "step": "Verification Function, step 3: BIP340 Verify gives false",
+        "cause": "The public key of the verification method is not the key of the signer."
+      }
+    },
+    {
+      "id": "jcs-cryptosuite-changed",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The cryptosuite of the proof changes to the other cryptosuite after the signing.",
+      "secured": "cases/jcs-cryptosuite-changed/secured.json",
+      "derivedFrom": "jcs-even-key",
+      "change": "proof.cryptosuite is bip340-rdfc-2025.",
+      "verified": false,
+      "error": {
+        "step": "Verification Function, step 3: BIP340 Verify gives false",
+        "cause": "The proof configuration and the canonical forms are not the signed values."
+      }
+    },
+    {
+      "id": "jcs-signature-changed",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "One bit of the signature changes.",
+      "secured": "cases/jcs-signature-changed/secured.json",
+      "derivedFrom": "jcs-even-key",
+      "change": "The last bit of the signature is the opposite bit.",
+      "verified": false,
+      "error": {
+        "step": "Verification Function, step 3: BIP340 Verify gives false",
+        "cause": "The signature is not the signature of the message."
+      }
+    },
+    {
+      "id": "jcs-signature-63-bytes",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The proof bytes are too short.",
+      "secured": "cases/jcs-signature-63-bytes/secured.json",
+      "derivedFrom": "jcs-even-key",
+      "change": "proofValue encodes the first 63 bytes of the signature.",
+      "verified": false,
+      "error": {
+        "step": "Verification Function, step 3: BIP340 Verify gives false",
+        "cause": "The proof bytes have 63 bytes. A BIP340 signature has 64 bytes."
+      }
+    },
+    {
+      "id": "jcs-signature-65-bytes",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The proof bytes are too long.",
+      "secured": "cases/jcs-signature-65-bytes/secured.json",
+      "derivedFrom": "jcs-even-key",
+      "change": "proofValue encodes the signature and one more byte 00.",
+      "verified": false,
+      "error": {
+        "step": "Verification Function, step 3: BIP340 Verify gives false",
+        "cause": "The proof bytes have 65 bytes. A BIP340 signature has 64 bytes."
+      }
+    },
+    {
+      "id": "jcs-proof-value-base64url",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The proofValue has a Multibase encoding that is not base58-btc.",
+      "secured": "cases/jcs-proof-value-base64url/secured.json",
+      "derivedFrom": "jcs-even-key",
+      "change": "proofValue is the base64url-no-pad Multibase text (header u) of the same 64 bytes.",
+      "verified": false,
+      "error": {
+        "step": "Verify Proof, step 4: the proofValue is not a base58-btc Multibase value",
+        "cause": "The proofValue has the Multibase header u. The header of base58-btc is z."
+      }
+    },
+    {
+      "id": "jcs-proof-set-1",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "The first proof of a proof set: P1 of key1. The proof member is one object.",
+      "secured": "cases/jcs-proof-set-1/secured.json",
+      "create": {
+        "document": "documents/credential.json",
+        "options": "cases/jcs-proof-set-1/options.json",
+        "transformedDocument": "cases/jcs-proof-set-1/transformedDocument.txt",
+        "canonicalProofConfig": "cases/jcs-proof-set-1/canonicalProofConfig.txt",
+        "trace": "cases/jcs-proof-set-1/trace.json",
+        "key": "key1",
+        "auxRand": "0b17d13228407c07a1c59277679330852b41328236c0133086cd699a2b979f07"
+      },
+      "verified": true
+    },
+    {
+      "id": "jcs-proof-set-2",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "A proof set: P1 and P2 of key2. Each proof signs the document with no proof.",
+      "secured": "cases/jcs-proof-set-2/secured.json",
+      "create": {
+        "document": "documents/credential.json",
+        "options": "cases/jcs-proof-set-2/options.json",
+        "transformedDocument": "cases/jcs-proof-set-2/transformedDocument.txt",
+        "canonicalProofConfig": "cases/jcs-proof-set-2/canonicalProofConfig.txt",
+        "trace": "cases/jcs-proof-set-2/trace.json",
+        "key": "key2",
+        "auxRand": "f9180469a239822a61638a120cfcbfd50ef96d9a2dfd835a1d79708839fecc36",
+        "addedTo": "jcs-proof-set-1"
+      },
+      "verified": true,
+      "proofs": [
+        true,
+        true
+      ]
+    },
+    {
+      "id": "jcs-proof-chain-1",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "A proof chain: P3 of key3 with previousProof as a list of 2 ids. P3 signs the document with P1 and P2.",
+      "secured": "cases/jcs-proof-chain-1/secured.json",
+      "create": {
+        "document": "cases/jcs-proof-chain-1/inputDocument.json",
+        "options": "cases/jcs-proof-chain-1/options.json",
+        "transformedDocument": "cases/jcs-proof-chain-1/transformedDocument.txt",
+        "canonicalProofConfig": "cases/jcs-proof-chain-1/canonicalProofConfig.txt",
+        "trace": "cases/jcs-proof-chain-1/trace.json",
+        "key": "key3",
+        "auxRand": "a150fc2a72d9ac85c6f24c93910da1aa9745dfbae1430498399889160669d697",
+        "addedTo": "jcs-proof-set-2"
+      },
+      "verified": true,
+      "proofs": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "id": "jcs-proof-chain-2",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "A longer proof chain: P4 of key4 with no id and with previousProof as one string. P4 signs the document with only P3.",
+      "secured": "cases/jcs-proof-chain-2/secured.json",
+      "create": {
+        "document": "cases/jcs-proof-chain-2/inputDocument.json",
+        "options": "cases/jcs-proof-chain-2/options.json",
+        "transformedDocument": "cases/jcs-proof-chain-2/transformedDocument.txt",
+        "canonicalProofConfig": "cases/jcs-proof-chain-2/canonicalProofConfig.txt",
+        "trace": "cases/jcs-proof-chain-2/trace.json",
+        "key": "key4",
+        "auxRand": "7b7260c2de8b8b1b2eea7e12f628356a2093e7ad1d90ae5ca9de147095e9ef22",
+        "addedTo": "jcs-proof-chain-1"
+      },
+      "verified": true,
+      "proofs": [
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "id": "jcs-proof-chain-previous-changed",
+      "cryptosuite": "bip340-jcs-2025",
+      "purpose": "A proof that a later proof names in previousProof changes. P2 does not verify. P3 does not verify, because P3 signs the document with P1 and P2. P1 and P4 verify.",
+      "secured": "cases/jcs-proof-chain-previous-changed/secured.json",
+      "derivedFrom": "jcs-proof-chain-2",
+      "change": "The created member of P2 is one second later.",
+      "verified": false,
+      "proofs": [
+        true,
+        false,
+        false,
+        true
+      ],
+      "error": {
+        "step": "Verification Function, step 3: BIP340 Verify gives false",
+        "cause": "P2 is not the signed proof, and the input document of P3 holds P2."
+      }
+    }
+  ]
+}

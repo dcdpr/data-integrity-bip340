@@ -1,0 +1,7 @@
+{
+  "type": "DataIntegrityProof",
+  "cryptosuite": "bip340-rdfc-2025",
+  "created": "2025-01-01T00:00:00Z",
+  "verificationMethod": "did:key:zQ3shPGDBqncPy2hKP2ka3J5oM2Uj6Q9ucWr46k4ryegvm2Rk#zQ3shPGDBqncPy2hKP2ka3J5oM2Uj6Q9ucWr46k4ryegvm2Rk",
+  "proofPurpose": "assertionMethod"
+}

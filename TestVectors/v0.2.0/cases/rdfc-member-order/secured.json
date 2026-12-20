@@ -1,0 +1,27 @@
+{
+  "proof": {
+    "proofValue": "z5H7ric1EpCwbw9j9e1785VUxAa75Pi4BMZ5ufVVF4dcrg97SRNUXZ1xFUyfjMAnad1AsuNH3J5YD2zLUwpNnGxeP",
+    "proofPurpose": "assertionMethod",
+    "verificationMethod": "did:key:zQ3shScWratmosu8R95gHDdPPypPdxht5hkJ16K2Pv7NWWW4m#zQ3shScWratmosu8R95gHDdPPypPdxht5hkJ16K2Pv7NWWW4m",
+    "created": "2025-01-01T00:00:00Z",
+    "cryptosuite": "bip340-rdfc-2025",
+    "type": "DataIntegrityProof"
+  },
+  "credentialSubject": {
+    "id": "did:example:abcdefgh",
+    "alumniOf": "The School of Examples"
+  },
+  "validFrom": "2023-01-01T00:00:00Z",
+  "issuer": "https://vc.example/issuers/5678",
+  "description": "A minimum viable example of an Alumni Credential.",
+  "name": "Alumni Credential",
+  "type": [
+    "VerifiableCredential",
+    "AlumniCredential"
+  ],
+  "id": "urn:uuid:58172aac-d8ba-11ed-83dd-0b3aef56cc33",
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://www.w3.org/ns/credentials/examples/v2"
+  ]
+}

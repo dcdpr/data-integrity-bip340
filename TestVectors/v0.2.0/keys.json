@@ -1,0 +1,37 @@
+{
+  "note": "Test keys. Each secret key is public. Do not use these keys for another purpose.",
+  "keys": {
+    "key1": {
+      "secretKeyMultibase": "z3vLU8jFufNkg167RhALM8yhnPS1V6vgTnQW7dbZu1S6TsNy",
+      "publicKeyMultibase": "zQ3shScWratmosu8R95gHDdPPypPdxht5hkJ16K2Pv7NWWW4m",
+      "verificationMethod": "did:key:zQ3shScWratmosu8R95gHDdPPypPdxht5hkJ16K2Pv7NWWW4m#zQ3shScWratmosu8R95gHDdPPypPdxht5hkJ16K2Pv7NWWW4m",
+      "secretKey": "0202020202020202020202020202020202020202020202020202020202020202",
+      "publicKey": "024d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374c451a7254d0766",
+      "evenY": true
+    },
+    "key2": {
+      "secretKeyMultibase": "z3vLU4oxmMuk5hntHbupuqenVWfFEwiUniigZDvuqdPViY4G",
+      "publicKeyMultibase": "zQ3shgVXZLaMzm5S5x7XzGUG6YFHFLtoEMiv9ao2Bqa7hGyg2",
+      "verificationMethod": "did:key:zQ3shgVXZLaMzm5S5x7XzGUG6YFHFLtoEMiv9ao2Bqa7hGyg2#zQ3shgVXZLaMzm5S5x7XzGUG6YFHFLtoEMiv9ao2Bqa7hGyg2",
+      "secretKey": "0101010101010101010101010101010101010101010101010101010101010101",
+      "publicKey": "031b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+      "evenY": false
+    },
+    "key3": {
+      "secretKeyMultibase": "z3vLUCeZ3xqmGJPLZnQqnSJd5GCmjG8t8r6Kg3GDxPUhDChg",
+      "publicKeyMultibase": "zQ3shT1GokQF68docxRmRpQTjnaB66odZYc2tfAv6YMNJqS7g",
+      "verificationMethod": "did:key:zQ3shT1GokQF68docxRmRpQTjnaB66odZYc2tfAv6YMNJqS7g#zQ3shT1GokQF68docxRmRpQTjnaB66odZYc2tfAv6YMNJqS7g",
+      "secretKey": "0303030303030303030303030303030303030303030303030303030303030303",
+      "publicKey": "02531fe6068134503d2723133227c867ac8fa6c83c537e9a44c3c5bdbdcb1fe337",
+      "evenY": true
+    },
+    "key4": {
+      "secretKeyMultibase": "z3vLUGZrCGJmrbgZhsfMDjdYN8yXyRM5oun9ESvt1mXHxY2P",
+      "publicKeyMultibase": "zQ3shjMxaVg5ES6ZpCnPTdMRRRAaxUijzYHNRuAScV3UTXePk",
+      "verificationMethod": "did:key:zQ3shjMxaVg5ES6ZpCnPTdMRRRAaxUijzYHNRuAScV3UTXePk#zQ3shjMxaVg5ES6ZpCnPTdMRRRAaxUijzYHNRuAScV3UTXePk",
+      "secretKey": "0404040404040404040404040404040404040404040404040404040404040404",
+      "publicKey": "03462779ad4aad39514614751a71085f2f10e1c7a593e4e030efb5b8721ce55b0b",
+      "evenY": false
+    }
+  }
+}

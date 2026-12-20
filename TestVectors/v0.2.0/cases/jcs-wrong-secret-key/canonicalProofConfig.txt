@@ -1,0 +1,1 @@
+{"@context":["https://www.w3.org/ns/credentials/v2","https://www.w3.org/ns/credentials/examples/v2"],"created":"2025-01-01T00:00:00Z","cryptosuite":"bip340-jcs-2025","proofPurpose":"assertionMethod","type":"DataIntegrityProof","verificationMethod":"did:key:zQ3shScWratmosu8R95gHDdPPypPdxht5hkJ16K2Pv7NWWW4m#zQ3shScWratmosu8R95gHDdPPypPdxht5hkJ16K2Pv7NWWW4m"}

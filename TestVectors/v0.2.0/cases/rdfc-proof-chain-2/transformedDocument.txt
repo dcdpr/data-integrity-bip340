@@ -1,0 +1,17 @@
+<did:example:abcdefgh> <https://www.w3.org/ns/credentials/examples#alumniOf> "The School of Examples" .
+<urn:uuid:33333333-3333-4333-8333-333333333333> <http://purl.org/dc/terms/created> "2025-01-02T00:00:00Z"^^<http://www.w3.org/2001/XMLSchema#dateTime> _:c14n0 .
+<urn:uuid:33333333-3333-4333-8333-333333333333> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/security#DataIntegrityProof> _:c14n0 .
+<urn:uuid:33333333-3333-4333-8333-333333333333> <https://w3id.org/security#cryptosuite> "bip340-rdfc-2025"^^<https://w3id.org/security#cryptosuiteString> _:c14n0 .
+<urn:uuid:33333333-3333-4333-8333-333333333333> <https://w3id.org/security#previousProof> <urn:uuid:11111111-1111-4111-8111-111111111111> _:c14n0 .
+<urn:uuid:33333333-3333-4333-8333-333333333333> <https://w3id.org/security#previousProof> <urn:uuid:22222222-2222-4222-8222-222222222222> _:c14n0 .
+<urn:uuid:33333333-3333-4333-8333-333333333333> <https://w3id.org/security#proofPurpose> <https://w3id.org/security#assertionMethod> _:c14n0 .
+<urn:uuid:33333333-3333-4333-8333-333333333333> <https://w3id.org/security#proofValue> "zAiVWwfbdzHap7HLWdHSDiQ48XJGyxcSGXedqF4PoaQNiozjrkUU8ZcJLE4vG2Zgbi5Xqa5u6Xhc8mUScpEDTWQ1"^^<https://w3id.org/security#multibase> _:c14n0 .
+<urn:uuid:33333333-3333-4333-8333-333333333333> <https://w3id.org/security#verificationMethod> <did:key:zQ3shT1GokQF68docxRmRpQTjnaB66odZYc2tfAv6YMNJqS7g#zQ3shT1GokQF68docxRmRpQTjnaB66odZYc2tfAv6YMNJqS7g> _:c14n0 .
+<urn:uuid:58172aac-d8ba-11ed-83dd-0b3aef56cc33> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://www.w3.org/2018/credentials#VerifiableCredential> .
+<urn:uuid:58172aac-d8ba-11ed-83dd-0b3aef56cc33> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://www.w3.org/ns/credentials/examples#AlumniCredential> .
+<urn:uuid:58172aac-d8ba-11ed-83dd-0b3aef56cc33> <https://schema.org/description> "A minimum viable example of an Alumni Credential." .
+<urn:uuid:58172aac-d8ba-11ed-83dd-0b3aef56cc33> <https://schema.org/name> "Alumni Credential" .
+<urn:uuid:58172aac-d8ba-11ed-83dd-0b3aef56cc33> <https://w3id.org/security#proof> _:c14n0 .
+<urn:uuid:58172aac-d8ba-11ed-83dd-0b3aef56cc33> <https://www.w3.org/2018/credentials#credentialSubject> <did:example:abcdefgh> .
+<urn:uuid:58172aac-d8ba-11ed-83dd-0b3aef56cc33> <https://www.w3.org/2018/credentials#issuer> <https://vc.example/issuers/5678> .
+<urn:uuid:58172aac-d8ba-11ed-83dd-0b3aef56cc33> <https://www.w3.org/2018/credentials#validFrom> "2023-01-01T00:00:00Z"^^<http://www.w3.org/2001/XMLSchema#dateTime> .

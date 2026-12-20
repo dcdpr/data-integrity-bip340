@@ -102,6 +102,9 @@ SINGLE = {
 CREATED = '2023-02-24T23:36:38Z'
 
 PSC = 'proof-set-chain/'
+# Folders of TestVectors/ that the vector generator (tools/vectors/generator) makes and checks.
+# This check does not read them.
+GENERATED_SETS = ('v0.2.0/',)
 # label, options file, signed options file, key, input secured document, temporary document, output document
 STEPS = [
     ('P1', 'proofSetConfig1.json', 'proofSetConfigSigned1.json', 'keyPair1', None, None, 'signedProofSet1.json'),
@@ -627,6 +630,8 @@ class Run:
 
     def group_f(self, readme: str | None, aux_table: dict):
         files = sorted(p.relative_to(self.tv).as_posix() for p in self.tv.rglob('*') if p.is_file())
+        # The vector generator owns these folders, and `generate.ts --check` checks each of their files.
+        files = [rel for rel in files if not rel.startswith(GENERATED_SETS)]
         vector_files = [rel for rel in files if rel != 'README.md' and not rel.startswith('negative/')]
         html = (self.root / 'index.html').read_text(encoding='utf-8')
         for target in sorted(set(re.findall(r'data-include="([^"]+)"', html))):

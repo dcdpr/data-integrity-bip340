@@ -1,0 +1,20 @@
+{
+  "proofConfig": {
+    "type": "DataIntegrityProof",
+    "cryptosuite": "bip340-rdfc-2025",
+    "created": "2025-01-01T00:00:00Z",
+    "verificationMethod": "did:key:zQ3shgVXZLaMzm5S5x7XzGUG6YFHFLtoEMiv9ao2Bqa7hGyg2#zQ3shgVXZLaMzm5S5x7XzGUG6YFHFLtoEMiv9ao2Bqa7hGyg2",
+    "proofPurpose": "assertionMethod",
+    "@context": [
+      "https://www.w3.org/ns/credentials/v2",
+      "https://www.w3.org/ns/credentials/examples/v2"
+    ]
+  },
+  "proofConfigHash": "6867b8826be9a8d63e828f07af05f4dca81ff09938ebe4bcf7f50da8de421da9",
+  "transformedDocumentHash": "4906d42af56be8d8ac461abbeeebc331eceb0a827203fcd44d6de760861657a6",
+  "hashData": "6867b8826be9a8d63e828f07af05f4dca81ff09938ebe4bcf7f50da8de421da94906d42af56be8d8ac461abbeeebc331eceb0a827203fcd44d6de760861657a6",
+  "m": "e5c1f1ebe03e82ee26f4110b788188e2ee95a37b78a02c6943c2f0fcdef75658",
+  "auxRand": "7af07c5be5206e29f098cc9990c9ccc4bb47443f92985e5b74919a23c0c7add2",
+  "proofBytes": "34c5ededdead6bf8a3a4142441d040fca9619710cb79707d5aeed424d5f947a5ce1122548850db5bd1233d27653416d38a6e64646529837b4a05d39834393109",
+  "proofValue": "z24CNZEhbh2SunzzwSMcE2PNhutULpdNwJDcwKvJWeVjZLwLHisMyLxAyjTK1jm9UZHj9uStcRh5ZbCYEjbGkcyr8"
+}

@@ -1,0 +1,61 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://www.w3.org/ns/credentials/examples/v2"
+  ],
+  "id": "urn:uuid:58172aac-d8ba-11ed-83dd-0b3aef56cc33",
+  "type": [
+    "VerifiableCredential",
+    "AlumniCredential"
+  ],
+  "name": "Alumni Credential",
+  "description": "A minimum viable example of an Alumni Credential.",
+  "issuer": "https://vc.example/issuers/5678",
+  "validFrom": "2023-01-01T00:00:00Z",
+  "credentialSubject": {
+    "id": "did:example:abcdefgh",
+    "alumniOf": "The School of Examples"
+  },
+  "proof": [
+    {
+      "type": "DataIntegrityProof",
+      "id": "urn:uuid:11111111-1111-4111-8111-111111111111",
+      "cryptosuite": "bip340-rdfc-2025",
+      "created": "2025-01-01T00:00:00Z",
+      "verificationMethod": "did:key:zQ3shScWratmosu8R95gHDdPPypPdxht5hkJ16K2Pv7NWWW4m#zQ3shScWratmosu8R95gHDdPPypPdxht5hkJ16K2Pv7NWWW4m",
+      "proofPurpose": "assertionMethod",
+      "proofValue": "z2Ftk3T9XTZcFcyWRu1zENhuV5F9J5kchNe1Z89kvg9X9MuuygGh36JZBiZcFBpTTaDahBXp5NVim8x5x1i7by8Z8"
+    },
+    {
+      "type": "DataIntegrityProof",
+      "id": "urn:uuid:22222222-2222-4222-8222-222222222222",
+      "cryptosuite": "bip340-rdfc-2025",
+      "created": "2025-01-01T00:00:01Z",
+      "verificationMethod": "did:key:zQ3shgVXZLaMzm5S5x7XzGUG6YFHFLtoEMiv9ao2Bqa7hGyg2#zQ3shgVXZLaMzm5S5x7XzGUG6YFHFLtoEMiv9ao2Bqa7hGyg2",
+      "proofPurpose": "assertionMethod",
+      "proofValue": "z4Q4fCQczFWU6WVKv4BMP8ZcfUdxKanVVxoBFv1eyBuFBvtbK6LdwEdCVvR6crQCzoSK3WGkTTvQRXWnPSx4BD9kR"
+    },
+    {
+      "type": "DataIntegrityProof",
+      "id": "urn:uuid:33333333-3333-4333-8333-333333333333",
+      "cryptosuite": "bip340-rdfc-2025",
+      "created": "2025-01-02T00:00:00Z",
+      "verificationMethod": "did:key:zQ3shT1GokQF68docxRmRpQTjnaB66odZYc2tfAv6YMNJqS7g#zQ3shT1GokQF68docxRmRpQTjnaB66odZYc2tfAv6YMNJqS7g",
+      "proofPurpose": "assertionMethod",
+      "previousProof": [
+        "urn:uuid:11111111-1111-4111-8111-111111111111",
+        "urn:uuid:22222222-2222-4222-8222-222222222222"
+      ],
+      "proofValue": "zAiVWwfbdzHap7HLWdHSDiQ48XJGyxcSGXedqF4PoaQNiozjrkUU8ZcJLE4vG2Zgbi5Xqa5u6Xhc8mUScpEDTWQ1"
+    },
+    {
+      "type": "DataIntegrityProof",
+      "cryptosuite": "bip340-rdfc-2025",
+      "created": "2025-01-03T00:00:00Z",
+      "verificationMethod": "did:key:zQ3shjMxaVg5ES6ZpCnPTdMRRRAaxUijzYHNRuAScV3UTXePk#zQ3shjMxaVg5ES6ZpCnPTdMRRRAaxUijzYHNRuAScV3UTXePk",
+      "proofPurpose": "assertionMethod",
+      "previousProof": "urn:uuid:33333333-3333-4333-8333-333333333333",
+      "proofValue": "z4zQET61Aq46V1SViicGckttZt4ueYwVgE7Y1wYo5xcz1TcnP6E78tcEYEnRgNhcDNehpTcqfwGp1jgkna5Zy8gsr"
+    }
+  ]
+}

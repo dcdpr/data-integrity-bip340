@@ -2,7 +2,7 @@
 """Mutation self-test for tools/vectors/check.py.
 
 A check that cannot fail gives no protection. For each vector file in
-TestVectors/ (README.md and negative/ excluded), the self-test changes one
+TestVectors/ (README.md, negative/, and the generated sets excluded), the self-test changes one
 character of one value in a scratch copy of the repository and runs check.py
 on the copy. check.py must reject each mutant with a FAIL line. This shows
 that check.py reads each file and that the check can fail.
@@ -43,6 +43,8 @@ from pathlib import Path
 import base58
 
 HERE = Path(__file__).resolve().parent
+# Folders of TestVectors/ that the vector generator makes and checks (the same value as in check.py).
+GENERATED_SETS = ('v0.2.0/',)
 # A valid Multikey pair whose public key has an odd Y (SEC 1 prefix 0x03). The secret key is the number 6.
 ODD_KEY = {'publicKeyMultibase': 'zQ3shwsKjaUybhiRNQxfVhgov8p2azuk11Sw1QRNTUx2FmRZP',
            'secretKeyMultibase': 'z3vLTztfd4SjVQVf9WfKUYKsCdtUznWH7f2rzpGFnFLtyCjf'}
@@ -96,7 +98,8 @@ def main(argv=None) -> int:
     root = ap.parse_args(argv).root.resolve()
     tv = root / 'TestVectors'
     vector_files = sorted(p.relative_to(tv).as_posix() for p in tv.rglob('*')
-                          if p.is_file() and p.name != 'README.md' and not p.relative_to(tv).as_posix().startswith('negative/'))
+                          if p.is_file() and p.name != 'README.md'
+                          and not p.relative_to(tv).as_posix().startswith(('negative/', *GENERATED_SETS)))
 
     with tempfile.TemporaryDirectory(prefix='mutate-') as tmp:
         tmp = Path(tmp)

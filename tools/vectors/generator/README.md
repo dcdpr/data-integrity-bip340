@@ -13,6 +13,8 @@ The generator implements the algorithms of `bip340-rdfc-2025` and `bip340-jcs-20
 | `src/keys.ts` | Multikey encoding of secp256k1 keys, and `did:key` verification methods |
 | `src/contexts.ts` | A JSON-LD document loader for the pinned contexts of `tools/vectors/contexts/` |
 | `src/fileset.ts` | A vector set as a list of files, and the reference of a compare |
+| `src/sets/v0.2.0.ts` | The vector set `v0.2.0`: the documents, the keys, the cases, and the expected result of each case |
+| `src/generate.ts` | Write the set `v0.2.0`, or compare it with its folder |
 | `src/sets/v0.1.0.ts` | The vector set of `v0.1.0`, as definitions of the generator |
 | `src/reproduce.ts` | The reproduce check |
 
@@ -21,10 +23,37 @@ The generator implements the algorithms of `bip340-rdfc-2025` and `bip340-jcs-20
 ```
 cd tools/vectors/generator
 bun install --frozen-lockfile
+bun src/generate.ts --check
 bun src/reproduce.ts --ref 1202bcc2bb879f98d94bfd1fd38ca11a98e1e065
 ```
 
-`bun install` gets the packages from the network. The check makes no network request: the JSON-LD contexts come from `tools/vectors/contexts/`, and the check compares the SHA-256 digest of each context with `manifest.json`.
+`bun install` gets the packages from the network. The 2 commands make no network request: the JSON-LD contexts come from `tools/vectors/contexts/`, and the generator compares the SHA-256 digest of each context with `manifest.json`.
+
+## The vector set `v0.2.0`
+
+`src/sets/v0.2.0.ts` defines the set, and `TestVectors/v0.2.0/` holds its files. `TestVectors/v0.2.0/README.md` gives the files and the members of `manifest.json`. The generator makes that file too.
+
+Each byte of the set comes from the definitions: the documents, the secret keys (test keys), the proof options, and the `aux_rand` of each signature. Each public key is computed from its secret key. Thus 2 runs give the same bytes.
+
+The definitions state the expected result of each case. The generator runs Verify Proof on each case, and a result that differs from the stated result is a failed check. For each `bip340-jcs-2025` case with one proof, the generator also runs the Verify Proof algorithm of the specification text at `v0.1.0`, and the manifest marks each case where the 2 results differ.
+
+Options of `src/generate.ts`:
+
+- No option: write the set to `TestVectors/v0.2.0/`. The command deletes no file. A file of the folder that is not a file of the set is shown as `OTHER`, and it is a difference.
+- `--check`: write no file. Build the set, and compare each file with the folder, byte for byte.
+- `--out <dir>`: use that folder in place of `TestVectors/v0.2.0/`.
+
+Exit code 0: each check passes, and the folder is equal to the set. Exit code 1: a failed check (then the command writes no file) or a difference.
+
+Expected last line:
+
+```
+RESULT PASS: 245 checks PASS, 0 FAIL; 0 differences between the set and the folder
+```
+
+To add a case, change `src/sets/v0.2.0.ts`, run `bun src/generate.ts`, and commit the definition and the files together.
+
+## The reproduce check of `v0.1.0`
 
 Options of `src/reproduce.ts`:
 
@@ -33,8 +62,6 @@ Options of `src/reproduce.ts`:
 - `--write <dir>`: also write the built set below that directory.
 
 Exit code 0: no difference and no failed check. Exit code 1: a difference or a failed check.
-
-## The reproduce check
 
 The 40 files of `TestVectors/` at `v0.1.0` (commit `1202bcc2bb879f98d94bfd1fd38ca11a98e1e065`) are a frozen reference. The generator does not change them. The check builds each file again, and it compares the result with the reference, byte for byte.
 

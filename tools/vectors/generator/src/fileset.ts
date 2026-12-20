@@ -17,6 +17,9 @@ export type SetFile = { path: string; bytes: Bytes; cls: FileClass; note?: strin
 /** The JSON text form of the generated files of `v0.1.0`: 2 spaces, no line feed at the end. */
 export const jsonText = (value: Json): Bytes => utf8(JSON.stringify(value, null, 2));
 
+/** The JSON file form of the sets that this generator defines: 2 spaces, and a line feed at the end. */
+export const jsonFile = (value: Json): Bytes => utf8(JSON.stringify(value, null, 2) + '\n');
+
 /** A place that holds the reference files of a vector set. Paths are relative to `TestVectors/`. */
 export interface Reference {
   name: string;

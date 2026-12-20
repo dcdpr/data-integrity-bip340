@@ -1,0 +1,5 @@
+<urn:uuid:22222222-2222-4222-8222-222222222222> <http://purl.org/dc/terms/created> "2025-01-01T00:00:00Z"^^<http://www.w3.org/2001/XMLSchema#dateTime> .
+<urn:uuid:22222222-2222-4222-8222-222222222222> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/security#DataIntegrityProof> .
+<urn:uuid:22222222-2222-4222-8222-222222222222> <https://w3id.org/security#cryptosuite> "bip340-rdfc-2025"^^<https://w3id.org/security#cryptosuiteString> .
+<urn:uuid:22222222-2222-4222-8222-222222222222> <https://w3id.org/security#proofPurpose> <https://w3id.org/security#assertionMethod> .
+<urn:uuid:22222222-2222-4222-8222-222222222222> <https://w3id.org/security#verificationMethod> <did:key:zQ3shgVXZLaMzm5S5x7XzGUG6YFHFLtoEMiv9ao2Bqa7hGyg2#zQ3shgVXZLaMzm5S5x7XzGUG6YFHFLtoEMiv9ao2Bqa7hGyg2> .
