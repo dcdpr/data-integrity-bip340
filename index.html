@@ -1686,6 +1686,50 @@ that version 0.1.0 defined for each cryptosuite. For `bip340-jcs-2025`, the
 verification result changes for a proof that has no `@context` member on a
 document that has one.
         </li>
+        <li>
+The name `hashData` now means the 64-byte value that the Hashing algorithm
+returns: the SHA-256 hash of the canonical proof configuration followed by the
+SHA-256 hash of the transformed document. The signature function and the
+verification function apply the final SHA-256 step. In version 0.1.0,
+`hashData` was the 32-byte result of that step. The message that [[BIP340]]
+signs and verifies does not change.
+        </li>
+        <li>
+The error types are those of the Cryptosuite Common Algorithms. Proof
+Configuration raises `INVALID_PROOF_CONFIGURATION` for a wrong `type` or
+`cryptosuite` value, and `INVALID_PROOF_DATETIME` for a `created` value that
+is not a valid datetime. Version 0.1.0 recommended `PROOF_GENERATION_ERROR`
+for both. Transformation raises `PROOF_TRANSFORMATION_ERROR` if one of the two
+values is wrong. Version 0.1.0 required an error only if both were wrong.
+        </li>
+        <li>
+The 33-byte public key data of a Multikey (Section [[[#multikey]]]) is a
+compressed secp256k1 public key. Proof verification fails if its first byte
+is not `0x02` or `0x03`.
+        </li>
+        <li>
+Section [[[#dataintegrityproof]]] states the base-58-btc Multibase header for
+`proofValue`. Version 0.1.0 named the base-64-url header in that section,
+while its algorithms and its test vectors used base-58-btc.
+        </li>
+        <li>
+The auxiliary random data `a` of the signature function is a 32-byte array
+that the signer selects as [[BIP340]] describes.
+        </li>
+        <li>
+The informative Section [[[#supporting-multi-signature-protocols]]] names
+MuSig2 [[BIP327]] and FROST for BIP340 signatures [[BIP445]]. It no longer
+says that [[RFC9591]] signatures verify under BIP340.
+        </li>
+        <li>
+The references to BIP340, BIP327, and the multicodec table name a fixed
+revision of each document. The Multibase reference names revision 08 of the
+Internet-Draft.
+        </li>
+        <li>
+Various editorial corrections to the examples, the cross-references, and the
+terms of the Test Vectors appendix.
+        </li>
       </ul>
 
       <!-- <p>
