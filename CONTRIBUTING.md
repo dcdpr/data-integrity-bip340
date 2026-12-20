@@ -1,27 +1,30 @@
-# EdDSA Data Integrity Cryptosuites
+# Contributing to the Data Integrity BIP340 Cryptosuites
 
-Contributions to this repository are intended to become part of
-Recommendation-track documents governed by the [W3C Patent
-Policy](https://www.w3.org/Consortium/Patent-Policy-20040205/) and [Software and
-Document License](https://www.w3.org/Consortium/Legal/copyright-software). To
-make substantive contributions to specifications, you must either participate in
-the relevant W3C Working Group or make a non-member patent licensing commitment.
+This repository has the specification of the cryptosuites `bip340-jcs-2025`
+and `bip340-rdfc-2025` (`index.html`), their test vectors (`TestVectors/`),
+and the tools that check both (`tools/`).
 
-If you are not the sole contributor to a contribution (pull request), please
-identify all contributors in the pull request comment.
+## Issues
 
-To add a contributor (other than yourself, that's automatic), mark them one per
-line as follows:
+Open a GitHub issue for each problem or proposal. Name the section of
+`index.html` or the test vector file. Quote the text, or give the bytes,
+that you think are wrong.
 
-```
-+@github_username
-```
+## Pull requests
 
-If you added a contributor by mistake, you can remove them in a comment with:
+1. Keep each pull request to one topic.
+2. Say in the description if the change alters the bytes that are signed, a
+   key encoding, or which proofs verify.
+3. Make sure that the checks pass. The workflows `spec` and `vectors` run
+   them on each pull request.
+   [TestVectors/README.md](TestVectors/README.md) gives the commands for the
+   test vectors, and `.github/workflows/spec.yml` has the commands for the
+   specification.
+4. If you are not the only author of a pull request, name all authors in the
+   description.
 
-```
--@github_username
-```
+## License and conduct
 
-If you are making a pull request on behalf of someone else but you had no part
-in designing the feature, you can remove yourself with the above syntax.
+[LICENSE.md](LICENSE.md) gives the license of the documents in this
+repository. [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) applies to all activity
+here.
