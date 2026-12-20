@@ -1,7 +1,8 @@
-## Schnorr Secp256k1 Data Integrity Cryptosuites
+## Data Integrity BIP340 Cryptosuites
 
-This specification describes a Data Integrity cryptographic suite for use when
-creating or verifying a digital signature using the twisted Schnorr Signatures for secp256k1 Algorithm (BIP340). 
+This specification describes two Data Integrity cryptographic suites,
+`bip340-jcs-2025` and `bip340-rdfc-2025`, for use when creating or verifying a
+digital signature with the Schnorr signature algorithm for secp256k1 (BIP340).
 
 We encourage contributions meeting the
 [Contribution Guidelines](CONTRIBUTING.md). While we prefer the creation of
