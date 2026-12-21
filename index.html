@@ -82,6 +82,50 @@
             publisher: "Internet Research Task Force",
             date: "2024-06-28",
             href: "https://datatracker.ietf.org/doc/rfc9591/"
+          },
+          BIP32: {
+            authors: ["Pieter Wuille"],
+            title: "Hierarchical Deterministic Wallets",
+            publisher: "Bitcoin Improvement Proposal",
+            date: "2012-02-11",
+            href: "https://github.com/bitcoin/bips/blob/2885f13d3f37890e328683166dbcbc60b488d13a/bip-0032.mediawiki"
+          },
+          BIP341: {
+            authors: ["Pieter Wuille", "Jonas Nick", "Anthony Towns"],
+            title: "Taproot: SegWit version 1 spending rules",
+            publisher: "Bitcoin Improvement Proposal",
+            date: "2020-01-19",
+            href: "https://github.com/bitcoin/bips/blob/2885f13d3f37890e328683166dbcbc60b488d13a/bip-0341.mediawiki"
+          },
+          "NIP-01": {
+            title: "NIP-01: Basic protocol flow description",
+            publisher: "Nostr Implementation Possibilities",
+            status: "Draft",
+            date: "2026-11-05",
+            href: "https://github.com/nostr-protocol/nips/blob/98b57cf3e76f5de64a563350d437328e5d7a8f73/01.md"
+          },
+          "DID-BTCR2": {
+            authors: ["Ryan Grant", "Will Abramson", "Joe Andrieu", "Kevin Dean", "Jintek LLC", "Jennie Meier", "Jay Oster", "Dan Pape"],
+            title: "did:btcr2 DID Method",
+            publisher: "Digital Contract Design",
+            date: "2026-12-07",
+            href: "https://github.com/dcdpr/did-btcr2/tree/62b427ef501623d11898bece8c36eed6cdb83770"
+          },
+          "DID-KEY": {
+            authors: ["Dave Longley", "Dmitri Zagidulin", "Manu Sporny"],
+            title: "The did:key Method v0.9",
+            publisher: "W3C Credentials Community Group",
+            status: "Draft Community Group Report",
+            date: "2026-12-14",
+            href: "https://github.com/w3c-ccg/did-key-spec/blob/37f6427ad17f6821219aeb733c655b5f057f54a4/index.html"
+          },
+          "NIST-SP-800-57-Part-1": {
+            authors: ["Elaine Barker"],
+            title: "Recommendation for Key Management: Part 1 – General",
+            publisher: "National Institute of Standards and Technology",
+            status: "NIST Special Publication 800-57 Part 1, Revision 5",
+            date: "2020-05",
+            href: "https://doi.org/10.6028/NIST.SP.800-57pt1r5"
           }
         },
         xref: ["INFRA", "VC-DATA-MODEL-2.0", "VC-DATA-INTEGRITY"],
@@ -815,6 +859,30 @@ constant time, and [[BIP340]] states that it is not for use in production
 environments.
           </p>
           <p>
+In the terms of [[BIP340]], the checks on the inputs are these. The function
+`lift_x` fails if the integer value of the public key is not less than the
+field size `p`, or if no point on the curve has that X coordinate. The
+integer `r`, which the first 32 bytes of the signature give, has to be less
+than `p`. The integer `s`, which the last 32 bytes of the signature give, has
+to be less than the curve order `n`. A verifier that omits one of these
+checks does not do the BIP340 Verify algorithm as [[BIP340]] specifies it at
+the byte level (Section [[[#signature-security-properties]]]). In the test
+vectors of [[BIP340]], vectors 5 to 14 are cases that a verifier has to
+reject. Vectors 5 and 14 have a public key for which `lift_x` fails, vector
+12 has `r` equal to `p`, and vector 13 has `s` equal to `n`.
+          </p>
+          <p>
+The signature input of the BIP340 Verify algorithm is an array of exactly
+64 bytes. A `proofValue` that decodes to a different number of bytes is not a
+[[BIP340]] signature (Section [[[#dataintegrityproof]]]). The BIP340 Verify
+algorithm takes no such value, and a verifier does not accept the proof. A
+verifier does not remove bytes from a longer value to get 64 bytes. Other specifications define 65-byte signatures for secp256k1.
+[[BIP341]] permits a Taproot signature of 65 bytes: a 64-byte [[BIP340]]
+signature followed by one hash type byte. The signatures of the
+FROST(secp256k1, SHA-256) ciphersuite of [[RFC9591]] also have 65 bytes
+(Section [[[#supporting-multi-signature-protocols]]]).
+          </p>
+          <p>
 On the signing side, the safety of the secret key depends on the nonce. In the
 BIP340 Sign algorithm, the signer derives the nonce from the secret key, the
 public key, the message, and the auxiliary random data `a`
@@ -858,6 +926,714 @@ that the protocol specifies.
         </section>
 
     </section>
+
+      <section class="informative" id="key-encoding">
+        <h3>Key Encoding</h3>
+        <p>
+A [[BIP340]] public key is the 32-byte X coordinate of a point on the curve.
+The Multikey of this specification holds a 33-byte compressed public key
+(Section [[[#multikey]]]): one byte, `0x02` or `0x03`, that gives the parity
+of the Y coordinate, followed by the X coordinate. The verification function
+uses only the X coordinate (Section [[[#verification-function]]]). Thus each
+[[BIP340]] public key has two `publicKeyMultibase` values: one with the byte
+`0x02` and one with the byte `0x03` after the prefix `0xe701`. A proof that
+verifies with a verification method that holds one of the two values also
+verifies if that verification method holds the other value.
+        </p>
+        <p>
+A proof gives no evidence for the parity byte. [[BIP340]] uses the point with
+the even Y coordinate for a public key, and states that each public key
+has two corresponding secret keys: a secret key, and its negation modulo the
+curve order. The BIP340 Sign algorithm negates the secret key if its point
+has an odd Y coordinate. A verification method whose parity byte does not
+agree with the secret key of the signer therefore verifies the same proofs,
+and proof verification does not detect the difference.
+        </p>
+        <p>
+An implementation that compares public keys therefore compares the 32-byte
+X coordinates, and not the `publicKeyMultibase` strings or the 33-byte
+values. Examples of such comparisons are a list of keys that a verifier does
+not accept, and a check that two verification methods have different keys.
+A comparison of the strings treats the two encodings of one key as two keys.
+The two encodings also give two different `did:key` identifiers [[DID-KEY]],
+because such an identifier contains the 33-byte value.
+        </p>
+        <p>
+A 32-byte public key from another protocol that uses [[BIP340]] has no parity
+byte. [[BIP340]] states that such a key is equivalent to the compressed
+public key with the first byte `0x02`. [[BIP340]] also notes that existing
+systems typically use points, or the 33-byte or 65-byte encodings of points,
+as public keys. For such a system, the two encodings are two different public
+keys, and only one of them is the public key of the secret key of the signer.
+        </p>
+      </section>
+
+      <section class="informative" id="key-reuse-and-derivation">
+        <h3>Key Reuse and Key Derivation</h3>
+        <p>
+[[BIP340]] states that it is good cryptographic practice to use a key pair
+for a single purpose only. [[NIST-SP-800-57-Part-1]] has the same rule, and
+gives reasons: the use of one key for two cryptographic processes can weaken
+the security of one or both of them, and a limit on the use of a key limits
+the damage if the key is compromised. The considerations in this section
+apply if the key pair of a verification method has another use, or if it is
+derived from another key.
+        </p>
+        <section id="key-reuse">
+          <h4>Use of One Key in More Than One Protocol</h4>
+          <p>
+Other protocols use secp256k1 key pairs, and the Multikey encoding does not
+prevent the use of one key pair in several of them. In the multicodec table
+[[MULTICODEC]], the code `0xe7` of the Multikey prefix identifies a compressed
+secp256k1 public key. It does not identify a signature scheme. Examples of
+other uses are:
+          </p>
+          <ul>
+            <li>
+Bitcoin. For a Taproot key path spend, [[BIP341]] verifies a [[BIP340]]
+signature for a 32-byte message: a tagged hash, with the tag `TapSighash`, of
+data from the spending transaction and from the outputs that it spends.
+[[BIP340]] notes that Bitcoin has also used ECDSA
+signatures with secp256k1 keys.
+            </li>
+            <li>
+Nostr. In [[NIP-01]], a 32-byte [[BIP340]] public key identifies a user, and
+the signature of an event is a [[BIP340]] signature for a 32-byte message:
+the SHA-256 hash of the serialized event.
+            </li>
+            <li>
+`did:btcr2`. For an identifier that encodes a public key, [[DID-BTCR2]] puts
+that key into the verification method of the initial DID document, and makes
+three Bitcoin addresses (P2PKH, P2WPKH, and P2TR) from the same key. The
+updates of the DID document have `bip340-jcs-2025` proofs. [[DID-BTCR2]]
+states that the keys authorize both these updates and the Bitcoin
+transactions that announce them.
+            </li>
+          </ul>
+          <p>
+A [[BIP340]] signature is valid in each context that accepts the same public
+key and the same message. [[BIP340]] recommends that an application makes
+sure that a signed message for one context is never valid in a different
+context. This is <em>domain separation</em>. [[BIP340]] gives two methods:
+the application hashes the message with a tagged hash whose tag identifies
+the context, or it puts a 33-byte string that identifies the context in
+front of the message. [[BIP341]] uses tagged hashes. The cryptosuites in this
+specification use neither method: the message `m` is the SHA-256 hash of the
+hash data, with no tag (Section [[[#bip340-cryptosuites]]]). The event hash
+of [[NIP-01]] is also a SHA-256 hash, and not a tagged hash.
+          </p>
+          <p>
+Thus the cryptosuites have no tag that keeps a proof of this specification
+apart from a signature of another protocol with the same key. The separation depends on the inputs of
+the hash functions. The input of the last SHA-256 step of the cryptosuites
+is exactly 64 bytes. The input of the `TapSighash` hash starts with 64 bytes
+that are made from the tag. One zero byte, and data from the transaction and
+from the outputs that it spends, follow. The
+serialized event of [[NIP-01]] contains the public key as 64 hexadecimal
+characters. Each of these two inputs is thus longer than 64 bytes, and a
+message `m` that is also a Taproot signature hash, or an event hash of
+[[NIP-01]], needs a collision of SHA-256. This specification makes no such
+statement for other messages or for other protocols.
+          </p>
+          <p>
+The risk is larger for a signer that signs a 32-byte value which it did not
+compute. [[BIP340]] gives the example of a signed text message that is taken
+for a signed Bitcoin transaction, with a loss of funds as the possible
+result. A signing interface that accepts the message `m` from a caller, for
+a key that is also valid in another protocol, can give the caller a
+signature that is valid in that protocol. A signing interface that accepts
+the document, or the hash data, and that computes `m` itself, limits what a
+caller can get.
+          </p>
+          <p>
+A second risk is in the nonce. Section
+[[[#achieving-bip340-security-properties]]] describes how a secret key
+can leak if a signer uses it for deterministic ECDSA, and for [[BIP340]] with
+a nonce that is made as [[RFC6979]] specifies.
+          </p>
+        </section>
+        <section id="derived-keys">
+          <h4>Derived Keys</h4>
+          <p>
+[[BIP340]] states that key generation algorithms for ECDSA, for example
+[[BIP32]] and the schemes that build on it, remain usable. The secret key is
+used directly, and the first byte of the 33-byte compressed public key is
+dropped to get the 32-byte public key.
+          </p>
+          <p>
+A [[BIP32]] child key that is not hardened is the parent key plus a tweak,
+and each party that has the parent extended public key can compute the tweak.
+[[BIP340]] states that key prefixing protects against related-key attacks
+for such keys (Section [[[#signature-security-properties]]]). A different
+risk remains. [[BIP32]] states that a parent extended public key, together
+with the secret key of one of its non-hardened children, is equivalent to the
+parent extended private key, and thus gives each key that descends from that
+parent. [[BIP32]] has hardened keys for this reason. A controller is advised
+to derive the keys of verification methods so that the leak of one secret
+key, together with an extended public key, does not expose the keys that
+have another purpose.
+          </p>
+        </section>
+        <section id="tweaked-keys">
+          <h4>Tweaked Keys</h4>
+          <p>
+Some protocols sign with a tweaked key. In [[BIP341]], the Taproot output key
+is the internal key plus a tweak, and the tweak is a tagged hash of the
+internal key and, if the output has a script tree, of the root of that tree. A key path spend has a
+[[BIP340]] signature that the tweaked secret key made, and that verifies with
+the output key.
+          </p>
+          <p>
+The cryptosuites in this specification define no tweak. The verification
+function gives the X coordinate of the public key of the verification method
+to the BIP340 Verify algorithm with no tweak (Section [[[#verification-function]]]). Thus a proof
+that a tweaked secret key made verifies only with a verification method that
+holds the tweaked public key. An internal key and its output key are two
+different [[BIP340]] public keys.
+          </p>
+          <p>
+[[BIP341]] recommends a tweak also for an output key that needs no script
+path, and gives the reason: if the output key is an aggregate of keys, a
+malicious party can add a script path that the other parties do not notice.
+That reason concerns the script path of a Taproot output. A proof of this
+specification is verified only with the BIP340 Verify algorithm. [[BIP340]]
+states that key prefixing protects against related-key attacks for keys that
+differ by an additive tweak, and names Taproot and the unhardened derivation
+of [[BIP32]] as methods that use such tweaks.
+          </p>
+          <p>
+The algorithms of the multi-party protocols
+(Section [[[#supporting-multi-signature-protocols]]]) accept tweaks as an
+input. [[BIP327]] states that the acceptance of arbitrary tweaks can
+negatively affect the security of the scheme, and recommends that signers get
+the tweaks as other specifications define them.
+[[BIP445]] states that it is an open question whether arbitrary tweaks from
+an adversary affect the unforgeability of FROST.
+          </p>
+        </section>
+      </section>
+
+      <section class="informative" id="protected-data">
+        <h3>Data That a Proof Protects</h3>
+        <p>
+The <a data-cite="VC-DATA-INTEGRITY#protected-information">Protected
+Information</a> section of [[VC-DATA-INTEGRITY]] states that a data integrity
+proof protects the transformed data. The two cryptosuites transform the
+document in different ways, and thus they protect different things. Both
+cryptosuites also protect the proof configuration. It has the members of the
+proof other than `proofValue`, for example `verificationMethod`,
+`proofPurpose`, `created`, `expires`, `domain`, and `challenge`. There is one
+exception for `bip340-rdfc-2025`. If the document has an `@context` member,
+the <a data-cite="VC-DATA-INTEGRITY-1.1#ProofConfigurationAlg">Proof
+Configuration</a> algorithm puts the `@context` of the document in the place
+of an `@context` member of the proof, and the proof does not protect that
+member. If the document has no `@context` member, the step of the algorithm
+that sets this member does not change the proof configuration
+(Section [[[#bip340-cryptosuites]]]), and the proof configuration keeps an
+`@context` member of the proof.
+        </p>
+        <p>
+Neither cryptosuite protects the other proofs of a proof set, unless
+`previousProof` names them (Section [[[#multiple-proofs-and-signers]]]).
+Neither protects a resource that a URL in the document identifies. The
+<a data-cite="VC-DATA-INTEGRITY#resource-integrity">Resource Integrity</a>
+section of [[VC-DATA-INTEGRITY]] defines the `digestMultibase` member for
+that purpose. Neither protects the verification method that the verifier
+retrieves (Section [[[#verification-context]]]).
+        </p>
+        <p>
+For both cryptosuites, the
+<a data-cite="VC-DATA-INTEGRITY#protected-information">Protected
+Information</a> section of [[VC-DATA-INTEGRITY]] urges implementers and
+developers not to trust the information in a secured document unless the
+proof is verified, and to use the verified data that the software library
+returns.
+        </p>
+        <section id="protected-data-rdfc">
+          <h4>RDF Datasets: bip340-rdfc-2025</h4>
+          <p>
+The `bip340-rdfc-2025` cryptosuite signs the canonical N-Quads of the RDF
+dataset that the JSON-LD document represents. It protects that dataset, and
+not the JSON text. The <a data-cite="VC-DATA-INTEGRITY#protected-information">
+Protected Information</a> section of [[VC-DATA-INTEGRITY]] states that such a
+signature stays valid when the data are expressed in a different syntax. The
+<a data-cite="VC-DATA-INTEGRITY#validating-contexts">Validating Contexts</a>
+section gives an example: an application can compact a secured document
+again and omit context values that were used when the document was secured,
+and the result is valid if the proof still verifies. Thus a party can change the names of the members of the JSON-LD
+document, and the proof can still verify.
+          </p>
+          <p>
+The dataset depends on the JSON-LD contexts of the document. [[JSON-LD11]]
+notes that an attacker can alter a context that is loaded over a connection
+that is not secure, and can thus modify the active context in a way that
+compromises security. It advises an application that depends on a remote
+context for mission critical purposes to vet and to cache that context before
+the system uses it. The <a data-cite="VC-DATA-INTEGRITY#validating-contexts">Validating
+Contexts</a> section of [[VC-DATA-INTEGRITY]] requires an application to
+validate the contexts of a secured document, with its Context Validation
+algorithm or with one that gives equivalent protections. The validation
+follows the verification of the proof, and the section permits a different
+order of the steps that gives the same protections. It
+states that an application that does not check the context values against
+known good values can have security vulnerabilities, because the contexts
+give the semantics of the document.
+          </p>
+          <p>
+A JSON-LD processor can drop data without an error, for example a member
+whose term no context defines, or a relative URL. The dropped data are not in
+the dataset, and the proof does not protect them. The
+<a data-cite="VC-DATA-INTEGRITY#securing-data-losslessly">Securing Data
+Losslessly</a> section of [[VC-DATA-INTEGRITY]] requires an implementation to
+raise an error when a JSON-LD processor drops data, and to set the base URL
+to null. If an implementation of `bip340-rdfc-2025` does not do this, an
+attacker can add members that the proof does not protect to a secured
+document, and the proof still verifies.
+          </p>
+        </section>
+        <section id="protected-data-jcs">
+          <h4>JSON Values: bip340-jcs-2025</h4>
+          <p>
+The `bip340-jcs-2025` cryptosuite signs the canonical JSON text of the
+document [[RFC8785]]. It protects the JSON values: the names of the members,
+the strings, the numbers, the literals, and the order of the items of each
+array. It does not protect the white space, or the order of the members of
+an object.
+          </p>
+          <p>
+It does not protect the meaning that a JSON-LD context gives to the names of
+the members. The cryptosuite protects the `@context` member as a JSON value,
+but the content of a context that a URL identifies is not a part of the
+signed data. The
+<a data-cite="VC-DATA-INTEGRITY#canonicalization-method-security">
+Canonicalization Method Security</a> section of [[VC-DATA-INTEGRITY]]
+describes a cryptosuite with the JSON Canonicalization Scheme as an
+attractive approach for an application that uses only JSON and does not
+depend on RDF semantics. For an application that uses JSON-LD and needs to
+secure the semantics of the document, it describes a cryptosuite with RDF
+Dataset Canonicalization as an attractive approach.
+          </p>
+          <p>
+The cryptosuite sets the |hoistContext| parameter to `true`
+(Section [[[#bip340-cryptosuites]]]). If the proof has an `@context` member,
+the <a data-cite="VC-DATA-INTEGRITY-1.1#verify-proof-0">Verify Proof</a>
+algorithm of [[VC-DATA-INTEGRITY-1.1]] checks that the `@context` of the
+secured document starts with the values of the `@context` of the proof, in
+the same order. It then verifies the document with the `@context` of the
+proof. The proof does
+not protect the values that follow in the `@context` of the secured
+document. The verified document that the algorithm returns has the
+`@context` of the proof.
+          </p>
+          <p>
+[[RFC8785]] requires data that conform to I-JSON [[RFC7493]]: no object has
+two members with the same name, and each number is expressible as an
+IEEE 754 double-precision value. [[RFC8259]] states that the behavior of
+software is unpredictable for an object with duplicate names: many
+implementations report only the last member, and others report an error.
+[[RFC7493]] states that a sender cannot expect a receiver to treat an integer
+outside the range [-(2<sup>53</sup>)+1, 2<sup>53</sup>-1] as an exact value.
+If the software of the verifier and the software of the application parse
+such data in different ways, the application can act on values that the
+proof does not protect. [[RFC8785]] requires an application to check that
+received data conform to I-JSON, and to verify the signature, before it acts
+on the data. It recommends JSON strings for numbers that need more precision.
+          </p>
+        </section>
+      </section>
+
+      <section class="informative" id="resource-starvation">
+        <h3>Resource Starvation</h3>
+        <p>
+The <a data-cite="VC-DATA-INTEGRITY#cryptographic-suites">Cryptographic
+Suites</a> section of [[VC-DATA-INTEGRITY]] requires a cryptographic suite
+specification to detail each known resource starvation attack on its
+algorithms, and to provide testable mitigations. In such an attack, a
+secured document makes the verifier use a large quantity of processing time,
+memory, or network resources. The attacks in this section need no valid
+signature. Thus the attacker needs no key.
+        </p>
+        <p>
+The signature step has inputs of a fixed size: a 32-byte public key, the
+32-byte message `m`, and a 64-byte signature. [[BIP340]] notes that the
+scheme does more hashing for a large message, and recommends that an
+application with large messages hashes them first. The cryptosuites always
+give the 32-byte hash `m` to [[BIP340]]
+(Section [[[#bip340-cryptosuites]]]).
+        </p>
+        <dl>
+          <dt>Dataset poisoning (`bip340-rdfc-2025`)</dt>
+          <dd>
+The <a data-cite="RDF-CANON#dataset-poisoning">Dataset Poisoning</a> section
+of [[RDF-CANON]] states that an attacker can construct a dataset that takes a
+large quantity of computing time to canonicalize. The mitigation is a
+canonicalizer that aborts for such input by default. [[RDF-CANON]] requires
+an implementation to raise an exception and to terminate early, and suggests
+a timeout, and a limit on the number of iterations of the steps of the
+algorithm. A test is available. The test `test074c` of the
+<a href="https://w3c.github.io/rdf-canon/tests/">RDF Dataset Canonicalization
+test suite</a> is a negative evaluation test with a poison dataset: it passes
+only if the implementation gives an error.
+          </dd>
+          <dt>Expansion of JSON-LD (`bip340-rdfc-2025`)</dt>
+          <dd>
+[[JSON-LD11]] notes that a JSON-LD document can expand considerably when it
+is processed, and that in the worst case the result uses all the resources of
+the recipient. It also notes that a processor typically follows the links to
+remote contexts automatically. The mitigations are a limit on the size of the
+secured document that the verifier accepts, and contexts that the verifier
+holds locally. The <a data-cite="VC-DATA-INTEGRITY#contexts-and-vocabularies">
+Contexts and Vocabularies</a> section of [[VC-DATA-INTEGRITY]] recommends
+that an implementation caches the context files permanently in production. A
+test of the local contexts is the verification of the test vectors of this
+specification (Section [[[#test-vectors]]]) with no access to the network.
+This test does not show that the verifier has a limit on the size.
+          </dd>
+          <dt>Large or deeply nested JSON (both cryptosuites)</dt>
+          <dd>
+The verifier parses the secured document as JSON for both cryptosuites, and
+serializes it again for `bip340-jcs-2025`. [[RFC8785]] states that sanity
+checks on the input data are crucial. [[RFC8259]] permits an implementation
+to set limits on the size of a text, on the depth of nesting, on the range
+and precision of numbers, and on the length of strings. The mitigation is a
+verifier that sets such limits, and that rejects a document that exceeds
+them before it canonicalizes the document. A test is a document that exceeds
+a limit.
+          </dd>
+          <dt>Many proofs (both cryptosuites)</dt>
+          <dd>
+The <a data-cite="VC-DATA-INTEGRITY#verify-proof-sets-and-chains">Verify
+Proof Sets and Chains</a> algorithm of [[VC-DATA-INTEGRITY]] verifies each
+proof in the `proof` list of a secured document. A party can add proofs to
+the list with no change to the proofs that are already there. The
+mitigations are a limit on the number of proofs that the verifier accepts,
+and the verification of only the proofs that the application needs.
+[[VC-DATA-INTEGRITY]] permits a verifier to verify a subset of the proofs.
+A proof of the subset that has a `previousProof` member is verified only if
+the proofs that the member names are also verified
+(Section [[[#proof-sets-and-proof-chains]]]).
+          </dd>
+          <dt>Retrieval of the verification method (both cryptosuites)</dt>
+          <dd>
+The verifier gets the public key from the URL in `verificationMethod`. This
+can need a network request, and the attacker selects the URL. The
+<a data-cite="VC-DATA-INTEGRITY#network-requests">Network Requests</a>
+section of [[VC-DATA-INTEGRITY]] urges implementers to cache such
+information, and cautions them to use defensive measures against
+denial-of-service attacks when they fetch a resource from the network.
+          </dd>
+        </dl>
+        <p>
+A verifier can do the checks that cost little before the checks that cost
+much. The <a data-cite="VC-DATA-INTEGRITY#data-opacity">Data Opacity</a>
+section of [[VC-DATA-INTEGRITY]] names checks that a system can do before
+the signature check to reject bad requests: rate limits, expiration checks,
+and challenge checks. For the cryptosuites in this specification, a verifier
+can also check that `proofValue` has the base-58-btc header and decodes to
+64 bytes before it canonicalizes the document
+(Section [[[#dataintegrityproof]]]).
+        </p>
+      </section>
+
+      <section class="informative" id="verification-context">
+        <h3>Verification Context</h3>
+        <p>
+A successful result of the verification function shows one thing: the
+signature is valid for the message `m`, which is made from the protected data
+(Section [[[#protected-data]]]), and for the public key that the verifier
+used. It does not show that one party held the complete secret key, and it
+does not show which parties signed (Section [[[#multi-party-signatures]]]).
+A verifier needs more checks before it relies on the document. The
+verification function does not do the checks in this section.
+        </p>
+        <section id="verification-method-checks">
+          <h4>Verification Method</h4>
+          <p>
+The proof protects the URL in `verificationMethod`. It does not protect the
+verification method that the verifier gets with that URL. The
+<a data-cite="cid#retrieve-verification-method">Retrieve Verification
+Method</a> algorithm of [[CID]] checks that the controlled identifier
+document and the verification method refer to each other, and that the
+verification method has the verification relationship that the verifier
+expects. [[CID]] states that, without these checks, an attacker can poison
+a cache with a claim of control of the verification method of a victim. The
+<a data-cite="VC-DATA-INTEGRITY#verification-relationship-validation">
+Verification Relationship Validation</a> and
+<a data-cite="VC-DATA-INTEGRITY#proof-purpose-validation">Proof Purpose
+Validation</a> sections of [[VC-DATA-INTEGRITY]] give the reasons for the
+checks of the relationship and of the `proofPurpose` value. The
+<a data-cite="VC-DATA-INTEGRITY#verify-proof">Verify Proof</a> algorithm of
+[[VC-DATA-INTEGRITY]] compares `proofPurpose` only if the caller gives the
+expected value.
+          </p>
+          <p>
+The <a data-cite="cid#verification-methods">Verification Methods</a> section
+of [[CID]] defines the optional members `expires` and `revoked` of a
+verification method. It expects a system not to verify a proof with the
+verification method at or after these times. The verification function does
+not read these members.
+          </p>
+        </section>
+        <section id="proof-times">
+          <h4>Creation Time and Expiration Time of a Proof</h4>
+          <p>
+The members `created` and `expires` of a proof are optional. The
+<a data-cite="VC-DATA-INTEGRITY#relationship-to-verifiable-credentials">
+Relationship to Verifiable Credentials</a> section of [[VC-DATA-INTEGRITY]]
+states that the two members express the validity period of the proof. It
+also states that it is important, when a proof is verified, to make sure
+that the time of interest is in that period, and that a failure to do so can
+result in the acceptance of data that ought to have been rejected.
+          </p>
+          <p>
+The algorithms that the cryptosuites use do not make this comparison. The
+<a data-cite="VC-DATA-INTEGRITY-1.1#ProofConfigurationAlg">Proof
+Configuration</a> algorithm reads only `created` of the two members, and
+checks only that it is a valid datetime.
+The two members are in the proof configuration, and thus a party without the
+secret key cannot change them. The verifier, or the application, compares
+them with the time of interest.
+          </p>
+          <p>
+The signer selects the two values, and a proof has no evidence for them. The
+<a data-cite="cid#revocation-semantics">Revocation Semantics</a> section of
+[[CID]] states that a party that finds the secret key of a revoked
+verification method can make a proof with a date in the past, unless the
+verifier can know the state of the controlled identifier document at the
+time when the proof was made. A verifier
+therefore does not use `created` alone to accept a proof of a verification
+method that is revoked or expired.
+          </p>
+        </section>
+        <section id="replay">
+          <h4>Replay</h4>
+          <p>
+A proof is not bound to one recipient or to one use, unless it has the
+members `domain` and `challenge`. Each party that has a secured document can
+present it again. The <a data-cite="VC-DATA-INTEGRITY#proofs">Proofs</a>
+section of [[VC-DATA-INTEGRITY]] defines `domain` as one or more security
+domains in which the proof is meant to be used. It defines `challenge` as a value that
+is used once for a domain and a window of time, to mitigate replay attacks.
+The two members are in the proof configuration, and the signature protects
+them.
+          </p>
+          <p>
+The <a data-cite="VC-DATA-INTEGRITY#verify-proof">Verify Proof</a> algorithm
+of [[VC-DATA-INTEGRITY]] compares `domain` and `challenge` only if the
+caller gives the expected values. A verifier that needs protection against
+replay gives its domain and a new challenge to the signer for each exchange,
+gives the same values to the algorithm, and does not accept a challenge a
+second time.
+          </p>
+          <p>
+A list of the `proofValue` values that a verifier has received does not show
+that a signed document is new. A signer can make more than one valid
+signature for one message (Section [[[#signature-security-properties]]]).
+          </p>
+        </section>
+      </section>
+
+      <section class="informative" id="multiple-proofs-and-signers">
+        <h3>Multiple Proofs and Multiple Signers</h3>
+        <section id="proof-sets-and-proof-chains">
+          <h4>Proof Sets and Proof Chains</h4>
+          <p>
+Each proof of a proof set protects the document without the other proofs.
+The <a data-cite="VC-DATA-INTEGRITY#understanding-proof-sets-and-proof-chains">
+Understanding Proof Sets and Proof Chains</a> section of
+[[VC-DATA-INTEGRITY]] states that a holder, or another intermediary, can
+remove a proof from a proof set, and that the secured document still
+verifies. A party can also add a proof. A verifier that needs the proofs of
+specific signers checks that a proof of each of these signers is present and
+verifies. It does not rely on the number of proofs: two verification methods
+can have the same key (Section [[[#key-encoding]]]).
+          </p>
+          <p>
+A proof with a `previousProof` member protects the document together with
+the proofs that the member names. The
+<a data-cite="VC-DATA-INTEGRITY#verify-proof-sets-and-chains">Verify Proof
+Sets and Chains</a> section of [[VC-DATA-INTEGRITY]] states that such a proof
+is verified only if the proofs that it names are also verified. A proof
+chain does not protect a proof that no other proof names. A party can thus
+remove the last proof of a chain.
+          </p>
+          <p>
+A proof set can have proofs of different cryptosuites. The
+<a data-cite="VC-DATA-INTEGRITY#agility-and-layering">Agility and
+Layering</a> section of [[VC-DATA-INTEGRITY]] urges developers to use more
+than one cryptographic algorithm in parallel for signed content that might
+need protection for a year or longer. The protection then continues if one
+algorithm fails. This is true only for a verifier that requires a proof of
+each of the algorithms, because a party can remove a proof from a proof set.
+          </p>
+        </section>
+        <section id="multi-party-signatures">
+          <h4>Multi-Party Signatures</h4>
+          <p>
+Section [[[#supporting-multi-signature-protocols]]] describes proofs that a
+group of signers makes with MuSig2 [[BIP327]] or with FROST [[BIP445]]. For a
+verifier, such a proof is not different from the proof of one signer.
+[[BIP340]] states this for multisignatures such as those of MuSig2, and
+[[BIP445]] states that a FROST signature is indistinguishable from the
+signature of a single signer. Thus a proof does not show how many parties
+signed, or which parties signed. A verifier can learn about the signers only from
+the way in which the public key of the verification method was made. For a
+FROST key, this gives the threshold and the participants, and not the
+participants that made a signature. For MuSig2, a verifier that has the
+individual public keys in the order that the signers used can compute the
+aggregate public key with the `KeyAgg` algorithm of [[BIP327]]. If the
+signers used tweaks, the verifier also needs each tweak and its mode (plain
+or X-only), and applies the tweaks in the same order with the `ApplyTweak`
+algorithm of [[BIP327]]. The verifier then compares the X coordinate of the
+result with the X coordinate of the public key of the verification method.
+[[BIP327]] notes that it is an open question whether a valid
+signature for an aggregate public key proves knowledge of the secret keys of
+all the individual public keys.
+          </p>
+          <p>
+For the signers, the rules of the protocol replace the rules of the BIP340
+Sign algorithm (Section [[[#achieving-bip340-security-properties]]]).
+[[BIP327]] states that a signer is not to make two partial signatures with
+the same secret nonce, because the two partial signatures give the secret
+key. [[BIP445]] states that the reuse of a secret nonce can give the secret
+share. [[BIP327]] notes that the signers have to handle the signing state
+securely.
+          </p>
+          <p>
+Each signer signs the message `m`. A signer that gets `m` from another
+party, and does not compute it, does not know which document it signs. Each
+signer is therefore advised to compute `m` from the document and the proof
+options that it agrees to sign.
+          </p>
+          <p>
+[[BIP445]] states that FROST signatures are unforgeable as long as fewer
+than `t` participants are compromised. It does not specify the key
+generation. It states that the security proof covers key generation with the
+SimplPedPop protocol or with an honest trusted dealer, that ChillDKG builds
+on SimplPedPop and can be used with the signing protocol, and that each
+other method of key generation needs its own security analysis in
+combination with the signing protocol.
+          </p>
+        </section>
+      </section>
+
+      <section class="informative" id="key-management">
+        <h3>Key Management</h3>
+        <p>
+The security of a proof depends on the protection of the secret key.
+[[NIST-SP-800-57-Part-1]] gives general guidance for the management of
+cryptographic keys. It uses the term private key for the secret key of a
+signature scheme. Some parts of that guidance are these:
+        </p>
+        <ul>
+          <li>
+In general, a key has one purpose only
+(Section [[[#key-reuse-and-derivation]]]).
+          </li>
+          <li>
+Private keys in plaintext form stay in physically protected containers,
+such as cryptographic modules and hardware security modules. A key is
+destroyed as soon as it is no longer necessary.
+          </li>
+          <li>
+A private signature key has a limited cryptoperiod. For an approved
+algorithm and key size, the recommendation is a maximum of about one to
+three years. [[NIST-SP-800-57-Part-1]] calls its
+cryptoperiods rough guidelines, and a longer or a shorter period can be
+correct for an application.
+          </li>
+          <li>
+When a key is compromised, its use to make signatures stops, and the key is
+revoked.
+          </li>
+        </ul>
+        <p>
+[[CID]] describes how a controller rotates and revokes a verification
+method. Rotation replaces a verification method with a new one, and frequent
+rotation decreases the value of one compromised verification method to an
+attacker
+(<a data-cite="cid#verification-method-rotation">Verification Method
+Rotation</a>). Revocation stops the use of a verification method for new
+proofs, and [[CID]] expects a controller to revoke a compromised
+verification method immediately
+(<a data-cite="cid#verification-method-revocation">Verification Method
+Revocation</a>). The members `expires` and `revoked` of a verification method
+give the time of expiration and the time of revocation
+(Section [[[#verification-context]]]).
+        </p>
+        <p>
+The signature of a proof that was made before a rotation or a revocation
+stays valid for the public key. The
+<a data-cite="cid#verification-method-rotation">Verification Method
+Rotation</a> section of [[CID]] states that rotation has no effect on a proof
+whose verification method is not in the latest version of the controlled
+identifier document, and that verification software can then need more
+information, such as the time when the verification method was expected to
+be valid, and a historical record. The
+<a data-cite="cid#revocation-semantics">Revocation Semantics</a> section of
+[[CID]] states that a verifier can accept a proof of a revoked verification
+method safely only if it can know the state of the controlled identifier
+document at the time when the proof was made.
+        </p>
+        <p>
+Section [[[#multikey]]] defines the `secretKeyMultibase` encoding of a
+secret key, and advises developers not to publish it and not to export it by
+default. The <a data-cite="VC-DATA-INTEGRITY-1.1#ProofSerializationAlg">
+Proof Serialization</a> algorithm of [[VC-DATA-INTEGRITY-1.1]] permits a
+signing interface in the place of the secret key bytes, so the secret key
+can stay in a separate device or service. Section [[[#key-reuse]]] describes
+the risk of a signing interface that signs each 32-byte value that it gets.
+        </p>
+      </section>
+
+      <section class="informative" id="implementation-tests">
+        <h3>Tests of an Implementation</h3>
+        <p>
+Section [[[#test-vectors]]] gives test vectors for the two cryptosuites, and
+for proof sets and proof chains. The vectors of the two cryptosuites give
+the intermediate values: the canonical forms, the hashes, the hash data, the
+message `m`, and the signature. An implementation that gets the same values
+agrees with the vectors, for the documents of the vectors, in each step: the
+canonicalization, the order of the two hashes, and the last SHA-256 step.
+This does not show that the implementation gives the correct values for each
+other document. A difference in one of these steps gives proofs that do not
+verify with other implementations.
+        </p>
+        <p>
+These vectors do not show that an implementation is secure:
+        </p>
+        <ul>
+          <li>
+The vectors in Section [[[#test-vectors]]] are valid proofs. They do not
+show that a verifier rejects a proof that is not valid. Implementers are
+recommended to test that verification fails after a change to a value that
+the proof protects, in the document or in the proof
+(Section [[[#protected-data]]]), and for a `proofValue` with an incorrect
+header or an incorrect length. A change that the proof does not protect is
+not such a test. For example, a proof still verifies after a change to the
+white space between the JSON tokens of the document, or to the order of the
+members of an object. The file
+<a href="TestVectors/negative/manifest.json"><code>TestVectors/negative/manifest.json</code></a>
+in the repository of this specification lists secured documents that a
+verifier has to reject. Implementers are also recommended to test the
+[[BIP340]] library with the test vectors of [[BIP340]]
+(Section [[[#achieving-bip340-security-properties]]]).
+          </li>
+          <li>
+The signatures of the vectors of the two cryptosuites have a fixed value for
+the auxiliary random data `a`, so that a reader can make them again. A signer
+selects `a` as [[BIP340]] describes
+(Section [[[#achieving-bip340-security-properties]]]).
+          </li>
+          <li>
+The secret keys of the test vectors are public. They are not for another
+use.
+          </li>
+        </ul>
+        <p>
+Section [[[#resource-starvation]]] gives the tests for resource starvation.
+        </p>
+      </section>
   </section>
     <section>
       <h2>Privacy Considerations</h2>
@@ -1279,7 +2055,10 @@ Internet-Draft.
 The Security Considerations section gives the security properties of
 [[BIP340]] signatures, and what an implementation needs to do to achieve them
 (Section [[[#security-considerations]]]). Version 0.1.0 had only the heading
-of that subsection.
+of that subsection. The section also has new informative subsections: the
+key encoding, key reuse and key derivation, the data that a proof protects,
+resource starvation, the verification context, multiple proofs and multiple
+signers, key management, and the tests of an implementation.
         </li>
         <li>
 Various editorial corrections to the examples, the cross-references, and the
