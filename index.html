@@ -1582,6 +1582,54 @@ can stay in a separate device or service. Section [[[#key-reuse]]] describes
 the risk of a signing interface that signs each 32-byte value that it gets.
         </p>
       </section>
+
+      <section class="informative" id="implementation-tests">
+        <h3>Tests of an Implementation</h3>
+        <p>
+Section [[[#test-vectors]]] includes a single-proof example for each
+cryptosuite, as well as proof sets and proof chains. Each single-proof
+example gives the canonical forms of the proof configuration and document,
+their hashes, the combined hash data, the BIP340 message `m`, and the
+signature. Comparing these values checks canonicalization, the order of
+the hashes (proof configuration first, document second), and the final
+SHA-256 step for those inputs. A difference at one of these steps can
+prevent a proof from verifying across implementations.
+        </p>
+        <p>
+Matching these examples does not establish correctness for other documents
+or show that the implementation is secure. When testing an implementation:
+        </p>
+        <ul>
+          <li>
+Test rejection as well as acceptance. The proofs in Section
+[[[#test-vectors]]] are valid. Check that verification fails if a protected
+value in the document or proof changes after signing (Section
+[[[#protected-data]]]). Changing only whitespace between JSON tokens or
+reordering object members leaves the canonical data unchanged; these are
+not rejection tests. Also check that the verifier rejects a `proofValue`
+with the wrong Multibase header or a decoded length other than 64 bytes.
+The two entries in
+<a href="TestVectors/negative/manifest.json"><code>TestVectors/negative/manifest.json</code></a>
+test the header: each re-encodes the original signature bytes using `u`
+instead of `z`.
+Test length rejection separately. Use the [[BIP340]] test vectors to check
+the BIP340 library itself (Section [[[#achieving-bip340-security-properties]]]).
+          </li>
+          <li>
+The two single-proof examples use 32 bytes of `FF` for the auxiliary random
+data `a`, so their signatures can be reproduced byte for byte. The four
+proof-set and proof-chain signatures verify, but their `a` values were not
+recorded. Outside the test vectors, select `a` as [[BIP340]] describes
+(Section [[[#achieving-bip340-security-properties]]]).
+          </li>
+          <li>
+Use the published secret keys only for testing.
+          </li>
+        </ul>
+        <p>
+For tests of resource limits, see Section [[[#resource-starvation]]].
+        </p>
+      </section>
   </section>
     <section>
       <h2>Privacy Considerations</h2>
@@ -2006,7 +2054,7 @@ The Security Considerations section gives the security properties of
 of that subsection. The section also has new informative subsections: the
 key encoding, key reuse and key derivation, the data that a proof protects,
 resource starvation, the verification context, multiple proofs and multiple
-signers, and key management.
+signers, key management, and the tests of an implementation.
         </li>
         <li>
 Various editorial corrections to the examples, the cross-references, and the
