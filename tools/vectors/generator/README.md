@@ -2,6 +2,12 @@
 
 This folder holds the generator of the test vectors of this specification. The generator is TypeScript, and it runs with [bun](https://bun.sh/).
 
+## Files
+
+| File | Content |
+|------|---------|
+| `src/keys.ts` | Multikey encoding of secp256k1 keys, and `did:key` verification methods |
+
 ## Run
 
 ```
