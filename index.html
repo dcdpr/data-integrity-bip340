@@ -1274,6 +1274,63 @@ verification method at or after these times. The verification function does
 not read these members.
           </p>
         </section>
+        <section id="proof-times">
+          <h4>Creation Time and Expiration Time of a Proof</h4>
+          <p>
+The members `created` and `expires` of a proof are optional. The
+<a data-cite="VC-DATA-INTEGRITY#relationship-to-verifiable-credentials">
+Relationship to Verifiable Credentials</a> section of [[VC-DATA-INTEGRITY]]
+states that the two members express the validity period of the proof. It
+also states that it is important, when a proof is verified, to make sure
+that the time of interest is in that period, and that a failure to do so can
+result in the acceptance of data that ought to have been rejected.
+          </p>
+          <p>
+The algorithms that the cryptosuites use do not make this comparison. The
+<a data-cite="VC-DATA-INTEGRITY-1.1#ProofConfigurationAlg">Proof
+Configuration</a> algorithm reads only `created` of the two members, and
+checks only that it is a valid datetime.
+The two members are in the proof configuration, and thus a party without the
+secret key cannot change them. The verifier, or the application, compares
+them with the time of interest.
+          </p>
+          <p>
+The signer selects the two values, and a proof has no evidence for them. The
+<a data-cite="cid#revocation-semantics">Revocation Semantics</a> section of
+[[CID]] states that a party that finds the secret key of a revoked
+verification method can make a proof with a date in the past, unless the
+verifier can know the state of the controlled identifier document at the
+time when the proof was made. A verifier
+therefore does not use `created` alone to accept a proof of a verification
+method that is revoked or expired.
+          </p>
+        </section>
+        <section id="replay">
+          <h4>Replay</h4>
+          <p>
+A proof is not bound to one recipient or to one use, unless it has the
+members `domain` and `challenge`. Each party that has a secured document can
+present it again. The <a data-cite="VC-DATA-INTEGRITY#proofs">Proofs</a>
+section of [[VC-DATA-INTEGRITY]] defines `domain` as one or more security
+domains in which the proof is meant to be used. It defines `challenge` as a value that
+is used once for a domain and a window of time, to mitigate replay attacks.
+The two members are in the proof configuration, and the signature protects
+them.
+          </p>
+          <p>
+The <a data-cite="VC-DATA-INTEGRITY#verify-proof">Verify Proof</a> algorithm
+of [[VC-DATA-INTEGRITY]] compares `domain` and `challenge` only if the
+caller gives the expected values. A verifier that needs protection against
+replay gives its domain and a new challenge to the signer for each exchange,
+gives the same values to the algorithm, and does not accept a challenge a
+second time.
+          </p>
+          <p>
+A list of the `proofValue` values that a verifier has received does not show
+that a signed document is new. A signer can make more than one valid
+signature for one message (Section [[[#signature-security-properties]]]).
+          </p>
+        </section>
       </section>
 
       <section class="informative" id="multiple-proofs-and-signers">
