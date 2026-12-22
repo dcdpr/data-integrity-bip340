@@ -1140,6 +1140,54 @@ algorithm fails. This is true only for a verifier that requires a proof of
 each of the algorithms, because a party can remove a proof from a proof set.
           </p>
         </section>
+        <section id="multi-party-signatures">
+          <h4>Multi-Party Signatures</h4>
+          <p>
+Section [[[#supporting-multi-signature-protocols]]] describes proofs that a
+group of signers makes with MuSig2 [[BIP327]] or with FROST [[BIP445]]. For a
+verifier, such a proof is not different from the proof of one signer.
+[[BIP340]] states this for multisignatures such as those of MuSig2, and
+[[BIP445]] states that a FROST signature is indistinguishable from the
+signature of a single signer. Thus a proof does not show how many parties
+signed, or which parties signed. A verifier can learn about the signers only from
+the way in which the public key of the verification method was made. For a
+FROST key, this gives the threshold and the participants, and not the
+participants that made a signature. For MuSig2, a verifier that has the
+individual public keys in the order that the signers used can compute the
+aggregate public key with the `KeyAgg` algorithm of [[BIP327]]. If the
+signers used tweaks, the verifier also needs each tweak and its mode (plain
+or X-only), and applies the tweaks in the same order with the `ApplyTweak`
+algorithm of [[BIP327]]. The verifier then compares the X coordinate of the
+result with the X coordinate of the public key of the verification method.
+[[BIP327]] notes that it is an open question whether a valid
+signature for an aggregate public key proves knowledge of the secret keys of
+all the individual public keys.
+          </p>
+          <p>
+For the signers, the rules of the protocol replace the rules of the BIP340
+Sign algorithm (Section [[[#achieving-bip340-security-properties]]]).
+[[BIP327]] states that a signer is not to make two partial signatures with
+the same secret nonce, because the two partial signatures give the secret
+key. [[BIP445]] states that the reuse of a secret nonce can give the secret
+share. [[BIP327]] notes that the signers have to handle the signing state
+securely.
+          </p>
+          <p>
+Each signer signs the message `m`. A signer that gets `m` from another
+party, and does not compute it, does not know which document it signs. Each
+signer is therefore advised to compute `m` from the document and the proof
+options that it agrees to sign.
+          </p>
+          <p>
+[[BIP445]] states that FROST signatures are unforgeable as long as fewer
+than `t` participants are compromised. It does not specify the key
+generation. It states that the security proof covers key generation with the
+SimplPedPop protocol or with an honest trusted dealer, that ChillDKG builds
+on SimplPedPop and can be used with the signing protocol, and that each
+other method of key generation needs its own security analysis in
+combination with the signing protocol.
+          </p>
+        </section>
       </section>
   </section>
     <section>
@@ -1563,7 +1611,8 @@ The Security Considerations section gives the security properties of
 [[BIP340]] signatures, and what an implementation needs to do to achieve them
 (Section [[[#security-considerations]]]). Version 0.1.0 had only the heading
 of that subsection. The section also has new informative subsections: the
-key encoding, key reuse and key derivation, and multiple proofs.
+key encoding, key reuse and key derivation, and multiple proofs and multiple
+signers.
         </li>
         <li>
 Various editorial corrections to the examples, the cross-references, and the
