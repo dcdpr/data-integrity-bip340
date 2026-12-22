@@ -3,9 +3,10 @@
  *
  * Sources of the steps:
  *   - VC Data Integrity 1.1 (Working Draft of 2026-12-16), "Cryptosuite Common Algorithms": Create Proof,
- *     Transformation, Hashing, Proof Configuration, Proof Serialization;
+ *     Verify Proof, Transformation, Hashing, Proof Configuration, Proof Serialization, Proof Verification;
  *   - this specification: Instantiate Cryptosuite, the section "BIP340 Cryptosuites" (the parameter values
- *     and the rule for a document with no `@context` member), and the Signature Function.
+ *     and the rule for a document with no `@context` member), the Signature Function, and the Verification
+ *     Function.
  *
  * The code uses primitives only: BIP340, SHA-256, base58, JCS (RFC 8785), and RDFC-1.0. It imports no
  * implementation of a cryptosuite, so its results are an independent check of such implementations.
@@ -15,7 +16,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import canonicalize from 'canonicalize';
 import jsonld from 'jsonld';
 import type { DocumentLoader } from './contexts.ts';
-import { multibaseEncode } from './keys.ts';
+import { multibaseDecode, multibaseEncode, retrievePublicKeyBytes } from './keys.ts';
 import { type Bytes, type Json, clone, concat, SuiteError, utf8 } from './util.ts';
 
 /** The signer: it holds the secret keys and the auxiliary random data `a`. */
@@ -55,13 +56,17 @@ export type Trace = {
 type Params = { canonScheme: 'rdfc' | 'jcs'; hashName: 'SHA-256'; proofEncoding: 'base58'; injectContext: boolean; hoistContext: boolean };
 
 /**
- * The parameter values of the section "BIP340 Cryptosuites". `sigFunc` is the function below. Only
- * `bip340-jcs-2025` sets `injectContext` and `hoistContext` to `true`.
+ * The parameter values of the section "BIP340 Cryptosuites". `sigFunc` and `verifyFunc` are the 2 functions
+ * below. Only `bip340-jcs-2025` sets `injectContext` and `hoistContext` to `true`.
  */
 export const PARAMETERS: Record<string, Params> = {
   'bip340-rdfc-2025': { canonScheme: 'rdfc', hashName: 'SHA-256', proofEncoding: 'base58', injectContext: false, hoistContext: false },
   'bip340-jcs-2025': { canonScheme: 'jcs', hashName: 'SHA-256', proofEncoding: 'base58', injectContext: true, hoistContext: true },
 };
+
+function parametersFor(name: unknown): Params | undefined {
+  return typeof name === 'string' && Object.hasOwn(PARAMETERS, name) ? PARAMETERS[name] : undefined;
+}
 
 // ------------------------------------------------------------------ this specification
 
@@ -72,6 +77,18 @@ function signatureFunction(hashData: Bytes, signer: Signer, verificationMethod: 
   const proofBytes = signer.sign(m, verificationMethod);     // step 2
   if(proofBytes.length !== 64) throw new SuiteError('PROOF_GENERATION_ERROR', 'the signature does not have 64 bytes');
   return proofBytes;                                         // step 3
+}
+
+/** Verification Function (`verifyFunc`), steps 1 to 4. */
+function verificationFunction(hashData: Bytes, proofBytes: Bytes, publicKeyBytes: Bytes, trace: Partial<Trace>): boolean {
+  const pk = publicKeyBytes.subarray(-32);                   // step 1: the last 32 bytes of the 33-byte key data
+  const m = sha256(hashData);                                // step 2
+  trace.m = m;
+  try {
+    return schnorr.verify(proofBytes, m, pk);                // steps 3 and 4
+  } catch {
+    return false; // The library throws for some malformed inputs.
+  }
 }
 
 // ------------------------------------------------------------------ VC Data Integrity 1.1: common functions
@@ -138,12 +155,26 @@ function hashing(transformedDocument: string, canonicalProofConfig: string, hash
   return hashData;
 }
 
-// ------------------------------------------------------------------ VC Data Integrity 1.1: Create Proof
+// ------------------------------------------------------------------ VC Data Integrity 1.1: Create Proof, Verify Proof
+
+const values = (context: Json): Json[] => Array.isArray(context) ? context : [context];
+
+/**
+ * Verify Proof, step 5.1: the `@context` member of the secured document starts with all values of the
+ * `@context` member of the proof, in the same order. A value that is not an array counts as one value.
+ */
+function startsWithAllValues(securedDocument: Json, proofContext: Json): boolean {
+  if(securedDocument['@context'] === undefined) return false;
+  const want = values(proofContext);
+  const have = values(securedDocument['@context']);
+  return want.length <= have.length && want.every((value, i) =>
+    value === have[i] || canonicalize(value) === canonicalize(have[i]));
+}
 
 /** Create Proof, steps 1 to 8. Returns the proof and the values of the run. */
 export async function createProof(unsecuredDocument: Json, options: Json, signer: Signer, documentLoader: DocumentLoader): Promise<{ proof: Json; trace: Trace }> {
   const cryptosuite = options.cryptosuite;
-  const p = PARAMETERS[cryptosuite];
+  const p = parametersFor(cryptosuite);
   if(options.type !== 'DataIntegrityProof' || !p) throw new SuiteError('PROOF_GENERATION_ERROR', `type ${options.type}, cryptosuite ${cryptosuite}`);
   const trace: Partial<Trace> = {};
   const proof = clone(options);                                                                                              // step 1
@@ -155,4 +186,49 @@ export async function createProof(unsecuredDocument: Json, options: Json, signer
   trace.proofBytes = proofBytes;
   proof.proofValue = multibaseEncode(proofBytes);                                                                            // step 7 (`proofEncoding` base58)
   return { proof, trace: trace as Trace };                                                                                   // step 8
+}
+
+/** The `error` text of a Verify Proof run that stops at step 5.1. */
+export const CONTEXT_CHECK = 'the @context of the document does not start with the @context of the proof';
+
+export type VerifyResult = { verified: boolean; verifiedDocument: Json | null; error?: string; trace: Partial<Trace> };
+
+/**
+ * Verify Proof, steps 2 to 10, for one proof and its input document. For a proof of a set or chain, the
+ * caller gives the input document of that proof (see `proof-sets.ts`). An error of a step gives `verified`
+ * false. The input document has the `@context` member of the secured document, so step 5.1 reads it there.
+ */
+export async function verifyProofOf(inputDocument: Json, proof: Json, documentLoader: DocumentLoader): Promise<VerifyResult> {
+  const trace: Partial<Trace> = {};
+  try {
+    const unsecuredDocument = clone(inputDocument);
+    const proofOptions = clone(proof);                                                                                       // step 2
+    delete proofOptions.proofValue;
+    const cryptosuite = proof.cryptosuite;                                                                                   // step 3
+    const p = parametersFor(cryptosuite);
+    if(proof.type !== 'DataIntegrityProof' || !p) throw new SuiteError('PROOF_VERIFICATION_ERROR', `type ${proof.type}, cryptosuite ${cryptosuite}`);
+    const proofBytes = multibaseDecode(proof.proofValue);                                                                    // step 4
+    trace.proofBytes = proofBytes;
+    if(p.hoistContext && proofOptions['@context'] !== undefined) {                                                           // step 5
+      if(!startsWithAllValues(inputDocument, proofOptions['@context'])) {                                                    // step 5.1
+        return { verified: false, verifiedDocument: null, error: CONTEXT_CHECK, trace };
+      }
+      unsecuredDocument['@context'] = proofOptions['@context'];                                                              // step 5.2
+    }
+    const transformedData = await transformation(unsecuredDocument, proofOptions, cryptosuite, p.canonScheme, documentLoader); // step 6
+    trace.transformedDocument = transformedData; // Keep step 6 even if proof configuration fails.
+    const proofConfig = await proofConfiguration(proofOptions, cryptosuite, p.canonScheme, unsecuredDocument, documentLoader, trace); // step 7
+    const hashData = hashing(transformedData, proofConfig, p.hashName, trace);                                               // step 8
+    const publicKeyBytes = retrievePublicKeyBytes(proofOptions.verificationMethod);                                          // step 9 (Proof Verification)
+    const verified = verificationFunction(hashData, proofBytes, publicKeyBytes, trace);
+    return { verified, verifiedDocument: verified ? unsecuredDocument : null, trace };                                       // step 10
+  } catch(e) {
+    return { verified: false, verifiedDocument: null, error: String((e as Error).message), trace };
+  }
+}
+
+/** Verify Proof, steps 1 to 10, for a secured document with one proof. */
+export async function verifyProof(securedDocument: Json, documentLoader: DocumentLoader): Promise<VerifyResult> {
+  const { proof, ...inputDocument } = securedDocument;       // step 1: verifyProofOf makes the deep copy
+  return verifyProofOf(inputDocument, proof, documentLoader);
 }

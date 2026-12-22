@@ -2,11 +2,13 @@
 
 This folder holds the generator of the test vectors of this specification. The generator is TypeScript, and it runs with [bun](https://bun.sh/) 1.4.0 or later. Earlier versions cannot read `bun.lock`.
 
+The generator implements the algorithms of `bip340-rdfc-2025` and `bip340-jcs-2025` step by step, from primitives only: BIP340 (`@noble/curves`), SHA-256 (`@noble/hashes`), base58 (`@scure/base`), JCS (`canonicalize`), and RDFC-1.0 (`jsonld`). It imports no implementation of a cryptosuite. Thus its results are an independent check of such implementations. `package.json` and `bun.lock` pin each package version.
+
 ## Files
 
 | File | Content |
 |------|---------|
-| `src/suite.ts` | Create Proof: the common algorithms of VC Data Integrity 1.1 with the parameters, the Signature Function, and the `@context` rule of this specification |
+| `src/suite.ts` | Create Proof and Verify Proof: the common algorithms of VC Data Integrity 1.1 with the parameters, the Signature Function, the Verification Function, and the `@context` rule of this specification |
 | `src/keys.ts` | Multikey encoding of secp256k1 keys, and `did:key` verification methods |
 | `src/contexts.ts` | A JSON-LD document loader for the pinned contexts of `tools/vectors/contexts/` |
 | `src/jsonld.d.ts` | Types for the package `jsonld`, which has no type declarations |
