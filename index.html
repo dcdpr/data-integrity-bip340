@@ -101,6 +101,20 @@
             date: "2020-01-19",
             href: "https://github.com/bitcoin/bips/blob/2885f13d3f37890e328683166dbcbc60b488d13a/bip-0341.mediawiki"
           },
+          "NIP-01": {
+            title: "NIP-01: Basic protocol flow description",
+            publisher: "Nostr Implementation Possibilities",
+            status: "Draft",
+            date: "2026-11-05",
+            href: "https://github.com/nostr-protocol/nips/blob/98b57cf3e76f5de64a563350d437328e5d7a8f73/01.md"
+          },
+          "DID-BTCR2": {
+            authors: ["Ryan Grant", "Will Abramson", "Joe Andrieu", "Kevin Dean", "Jintek LLC", "Jennie Meier", "Jay Oster", "Dan Pape"],
+            title: "did:btcr2 DID Method",
+            publisher: "Digital Contract Design",
+            date: "2026-12-07",
+            href: "https://github.com/dcdpr/did-btcr2/tree/62b427ef501623d11898bece8c36eed6cdb83770"
+          },
           "DID-KEY": {
             authors: ["Dave Longley", "Dmitri Zagidulin", "Manu Sporny"],
             title: "The did:key Method v0.9",
@@ -108,6 +122,14 @@
             status: "Draft Community Group Report",
             date: "2026-12-14",
             href: "https://github.com/w3c-ccg/did-key-spec/blob/37f6427ad17f6821219aeb733c655b5f057f54a4/index.html"
+          },
+          "NIST-SP-800-57-Part-1": {
+            authors: ["Elaine Barker"],
+            title: "Recommendation for Key Management: Part 1 – General",
+            publisher: "National Institute of Standards and Technology",
+            status: "NIST Special Publication 800-57 Part 1, Revision 5",
+            date: "2020-05",
+            href: "https://doi.org/10.6028/NIST.SP.800-57pt1r5"
           }
         },
         xref: ["INFRA", "VC-DATA-MODEL-2.0", "VC-DATA-INTEGRITY"],
@@ -931,6 +953,92 @@ as public keys. For such a system, the two encodings are two different public
 keys, and only one of them is the public key of the secret key of the signer.
         </p>
       </section>
+
+      <section class="informative" id="key-reuse-and-derivation">
+        <h3>Key Reuse and Key Derivation</h3>
+        <p>
+[[BIP340]] states that it is good cryptographic practice to use a key pair
+for a single purpose only. [[NIST-SP-800-57-Part-1]] has the same rule, and
+gives reasons: the use of one key for two cryptographic processes can weaken
+the security of one or both of them, and a limit on the use of a key limits
+the damage if the key is compromised. The considerations in this section
+apply if the key pair of a verification method has another use, or if it is
+derived from another key.
+        </p>
+        <section id="key-reuse">
+          <h4>Use of One Key in More Than One Protocol</h4>
+          <p>
+Other protocols use secp256k1 key pairs, and the Multikey encoding does not
+prevent the use of one key pair in several of them. In the multicodec table
+[[MULTICODEC]], the code `0xe7` of the Multikey prefix identifies a compressed
+secp256k1 public key. It does not identify a signature scheme. Examples of
+other uses are:
+          </p>
+          <ul>
+            <li>
+Bitcoin. For a Taproot key path spend, [[BIP341]] verifies a [[BIP340]]
+signature for a 32-byte message: a tagged hash, with the tag `TapSighash`, of
+data from the spending transaction and from the outputs that it spends.
+[[BIP340]] notes that Bitcoin has also used ECDSA
+signatures with secp256k1 keys.
+            </li>
+            <li>
+Nostr. In [[NIP-01]], a 32-byte [[BIP340]] public key identifies a user, and
+the signature of an event is a [[BIP340]] signature for a 32-byte message:
+the SHA-256 hash of the serialized event.
+            </li>
+            <li>
+`did:btcr2`. For an identifier that encodes a public key, [[DID-BTCR2]] puts
+that key into the verification method of the initial DID document, and makes
+three Bitcoin addresses (P2PKH, P2WPKH, and P2TR) from the same key. The
+updates of the DID document have `bip340-jcs-2025` proofs. [[DID-BTCR2]]
+states that the keys authorize both these updates and the Bitcoin
+transactions that announce them.
+            </li>
+          </ul>
+          <p>
+A [[BIP340]] signature is valid in each context that accepts the same public
+key and the same message. [[BIP340]] recommends that an application makes
+sure that a signed message for one context is never valid in a different
+context. This is <em>domain separation</em>. [[BIP340]] gives two methods:
+the application hashes the message with a tagged hash whose tag identifies
+the context, or it puts a 33-byte string that identifies the context in
+front of the message. [[BIP341]] uses tagged hashes. The cryptosuites in this
+specification use neither method: the message `m` is the SHA-256 hash of the
+hash data, with no tag (Section [[[#bip340-cryptosuites]]]). The event hash
+of [[NIP-01]] is also a SHA-256 hash, and not a tagged hash.
+          </p>
+          <p>
+Thus the cryptosuites have no tag that keeps a proof of this specification
+apart from a signature of another protocol with the same key. The separation depends on the inputs of
+the hash functions. The input of the last SHA-256 step of the cryptosuites
+is exactly 64 bytes. The input of the `TapSighash` hash starts with 64 bytes
+that are made from the tag. One zero byte, and data from the transaction and
+from the outputs that it spends, follow. The
+serialized event of [[NIP-01]] contains the public key as 64 hexadecimal
+characters. Each of these two inputs is thus longer than 64 bytes, and a
+message `m` that is also a Taproot signature hash, or an event hash of
+[[NIP-01]], needs a collision of SHA-256. This specification makes no such
+statement for other messages or for other protocols.
+          </p>
+          <p>
+The risk is larger for a signer that signs a 32-byte value which it did not
+compute. [[BIP340]] gives the example of a signed text message that is taken
+for a signed Bitcoin transaction, with a loss of funds as the possible
+result. A signing interface that accepts the message `m` from a caller, for
+a key that is also valid in another protocol, can give the caller a
+signature that is valid in that protocol. A signing interface that accepts
+the document, or the hash data, and that computes `m` itself, limits what a
+caller can get.
+          </p>
+          <p>
+A second risk is in the nonce. Section
+[[[#achieving-bip340-security-properties]]] describes how a secret key
+can leak if a signer uses it for deterministic ECDSA, and for [[BIP340]] with
+a nonce that is made as [[RFC6979]] specifies.
+          </p>
+        </section>
+      </section>
   </section>
     <section>
       <h2>Privacy Considerations</h2>
@@ -1352,8 +1460,8 @@ Internet-Draft.
 The Security Considerations section gives the security properties of
 [[BIP340]] signatures, and what an implementation needs to do to achieve them
 (Section [[[#security-considerations]]]). Version 0.1.0 had only the heading
-of that subsection. The section also has a new informative subsection: the
-key encoding.
+of that subsection. The section also has new informative subsections: the
+key encoding and key reuse.
         </li>
         <li>
 Various editorial corrections to the examples, the cross-references, and the
