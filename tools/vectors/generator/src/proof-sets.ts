@@ -24,7 +24,8 @@ function checkProofFields(proof: Json, errorType: ProofError): void {
 }
 
 /** The generator requires unique proof IDs. A null position marks an ambiguous ID. */
-function indexProofs(all: Json[]) {
+function indexProofs(all: Json[] | undefined) {
+  if(all === undefined) return undefined;
   const byId = new Map<string, number | null>();
   for(const [i, proof] of all.entries()) {
     const id = proof?.id;
@@ -34,35 +35,32 @@ function indexProofs(all: Json[]) {
 }
 
 /**
- * Add Proof Set/Chain, step 6, and Verify Proof Sets and Chains, step 3.3, use an empty list
- * when `previousProof` is absent. Like the proof-set example, we omit `proof` instead. An empty
- * list changes the JCS input and invalidates the first proof. With the published RDFC contexts,
- * it adds no RDF statements. An explicit `previousProof: []` still selects `proof: []`.
+ * In a list, set `proof` to the proofs named by `previousProof`, or to [] if it names none (Add Proof
+ * Set/Chain, step 6, and Verify Proof Sets and Chains, step 3.3). The empty list changes the JCS bytes.
+ * With the published RDFC contexts, it adds no RDF statements.
  * https://www.w3.org/TR/2026/WD-vc-data-integrity-1.1-20261216/#add-proof-set-chain
  * https://www.w3.org/TR/2026/WD-vc-data-integrity-1.1-20261216/#verify-proof-sets-and-chains
- * https://dcdpr.github.io/data-integrity-bip340/#proof-set
  */
 function selectInput(unsigned: Json, proofs: ReturnType<typeof indexProofs>, previousProof: Json, errorType: ProofError) {
   const dependencies: number[] = [];
-  if(previousProof === undefined) return { input: unsigned, dependencies };
-
   for(const id of new Set(asList(previousProof))) {
     if(typeof id !== 'string') throw new SuiteError(errorType, 'previousProof must be a string or a list of strings');
-    const i = proofs.byId.get(id);
+    const i = proofs?.byId.get(id);
     if(i === undefined) throw new SuiteError(errorType, `previousProof names no proof: ${id}`);
     if(i === null) throw new SuiteError(errorType, `previousProof names multiple proofs: ${id}`);
     dependencies.push(i);
   }
+  // A single proof has no peers. Even `previousProof: []` leaves its input unchanged.
+  if(!proofs) return { input: unsigned, dependencies };
   // Sign each matching proof once, in document order, without reordering the signed options.
   dependencies.sort((a, b) => a - b);
   const input = { ...unsigned, proof: dependencies.map(i => proofs.all[i]) };
   return { input, dependencies };
 }
 
-/** Return an independent copy of the input document, with the named proofs in document order. */
-export function inputDocumentOf(document: Json, allProofs: Json[], proof: Json): Json {
+/** Pass undefined for Add Proof, or the existing list (even if empty) for Add Proof Set/Chain. */
+export function inputDocumentOf(document: Json, allProofs: Json[] | undefined, proof: Json): Json {
   const { proof: _, ...unsigned } = document;
-  if(proof.previousProof === undefined) return clone(unsigned);
   return clone(selectInput(unsigned, indexProofs(allProofs), proof.previousProof, 'PROOF_GENERATION_ERROR').input);
 }
 
@@ -76,20 +74,22 @@ export type AddProofResult = {
 };
 
 /**
- * Add one proof to a document. The first proof with no `previousProof` becomes the value of `proof` (Add Proof).
- * Each later proof makes `proof` a list (Add Proof Set/Chain).
+ * Add one proof to a document. Without a `proof` member, use Add Proof: the proof signs the document as it is and
+ * becomes the value of `proof`. Otherwise, use Add Proof Set/Chain: the result is a list. Start a set with
+ * `proof: []`, because a `bip340-jcs-2025` proof from Add Proof does not verify in a list.
+ * https://www.w3.org/TR/2026/WD-vc-data-integrity-1.1-20261216/#add-proof
  */
 export async function addProof(document: Json, options: Json, signer: Signer, documentLoader: DocumentLoader): Promise<AddProofResult> {
   const securedDocument = clone(document);
-  const existing = asList(securedDocument.proof);
+  const existing = securedDocument.proof === undefined ? undefined : asList(securedDocument.proof);
   const snapshot = clone(options);
   checkProofFields(snapshot, 'PROOF_GENERATION_ERROR');
-  if(snapshot.id !== undefined && existing.some(p => p?.id === snapshot.id)) {
+  if(snapshot.id !== undefined && existing?.some(p => p?.id === snapshot.id)) {
     throw new SuiteError('PROOF_GENERATION_ERROR', `duplicate proof id: ${snapshot.id}`);
   }
   const inputDocument = inputDocumentOf(securedDocument, existing, snapshot);
   const { proof, trace } = await createProof(inputDocument, snapshot, signer, documentLoader);
-  securedDocument.proof = existing.length === 0 ? proof : [...existing, proof];
+  securedDocument.proof = existing ? [...existing, proof] : proof;
   return { proof, inputDocument, securedDocument, trace };
 }
 
@@ -133,13 +133,14 @@ function chainResults(checks: VerifyResult[], dependencies: number[][]): VerifyR
  */
 export async function verifyProofs(securedDocument: Json, documentLoader: DocumentLoader) {
   const { proof: proofs, ...unsigned } = clone(securedDocument);
-  const indexed = indexProofs(asList(proofs));
+  const all = asList(proofs);
+  const indexed = Array.isArray(proofs) ? indexProofs(proofs) : undefined;
   const checks: VerifyResult[] = [];
-  const dependencies = indexed.all.map((): number[] => []);
-  for(const [i, proof] of indexed.all.entries()) {
+  const dependencies = all.map((): number[] => []);
+  for(const [i, proof] of all.entries()) {
     try {
       checkProofFields(proof, 'PROOF_VERIFICATION_ERROR');
-      if(indexed.byId.get(proof.id) === null) {
+      if(indexed?.byId.get(proof.id) === null) {
         throw new SuiteError('PROOF_VERIFICATION_ERROR', `duplicate proof id: ${proof.id}`);
       }
       const selection = selectInput(unsigned, indexed, proof.previousProof, 'PROOF_VERIFICATION_ERROR');

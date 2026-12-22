@@ -79,6 +79,7 @@ const DOCUMENTS: Record<string, Json> = {
 /**
  * The first failing step in this generator and the error that identifies it.
  * https://www.w3.org/TR/2026/WD-vc-data-integrity-1.1-20261216/#verify-proof-0
+ * https://www.w3.org/TR/2026/WD-vc-data-integrity-1.1-20261216/#verify-proof-sets-and-chains
  * https://www.w3.org/TR/vc-data-integrity/#securing-data-losslessly
  * https://dcdpr.github.io/data-integrity-bip340/#multikey
  * https://dcdpr.github.io/data-integrity-bip340/#verification-function
@@ -108,6 +109,10 @@ const FAILURES = {
     step: 'Verification Function, step 3: BIP340 Verify gives false',
     error: /^BIP340 Verify gives false$/,
   },
+  previousProof: {
+    step: 'Verify Proof Sets and Chains, step 3.2: previousProof names a proof that the document does not have',
+    error: /previousProof names no proof/,
+  },
 };
 
 /** The expected result of a case. By default, the case verifies. */
@@ -116,6 +121,10 @@ type Outcome = {
   reject?: { failure: keyof typeof FAILURES; cause: string };
   /** The result with the `@context` steps of `v0.1.0`, if it differs. */
   earlier?: boolean;
+  /** For a list, direct checks in document order. Lookup must succeed; dependency results are not included. */
+  proofs?: boolean[];
+  /** Expected results after requiring the named proofs to verify, if different. Not a manifest field. */
+  withDependencies?: boolean[];
 };
 
 /** What a case signs, and how. The defaults give the base case: the credential, signed with `key1`. */
@@ -128,6 +137,10 @@ type CreateCase = Outcome & {
   aux?: number;
   /** Proof options to add or replace. The value `undefined` removes one. */
   options?: Json;
+  /** Start a proof set: put the first proof in a list. */
+  newSet?: boolean;
+  /** The case whose secured document gets this proof. */
+  to?: string;
 };
 
 /** A change to the secured document of the case `from`, made after signing. */
@@ -143,8 +156,8 @@ const withFirstByte = (key: KeyPair, byte: number): string =>
   didKeyVerificationMethod(multibaseEncode(Uint8Array.of(0xe7, 0x01, byte, ...key.publicKey.slice(1))));
 
 /**
- * Sign without the checks of Create Proof. The signature is correct, so a verifier that does not make the check
- * of the case accepts the proof.
+ * Sign the specified input without the checks of Create Proof. A correct signature on that input keeps a
+ * signature failure from masking a missing check.
  */
 export async function signUnchecked(
   document: Json, options: Json, secretKey: Bytes, auxRand: Bytes, documentLoader: DocumentLoader,
@@ -226,7 +239,9 @@ export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV0
     };
 
     /** Add a case to the manifest, and compare its expected result with Verify Proof. */
-    const addCase = async (name: string, purpose: string, document: Json, origin: Json, { reject, earlier }: Outcome) => {
+    const addCase = async (
+      name: string, purpose: string, document: Json, origin: Json, { reject, earlier, proofs, withDependencies }: Outcome,
+    ) => {
       const id = `${tag}-${name}`;
       const path = `cases/${id}/secured.json`;
       out(path, jsonFile(document));
@@ -249,9 +264,18 @@ export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV0
         const got = verifyEarlierJcs(document);
         check(got === (earlier ?? verified), `V-EARLIER:${id}`, `Verify Proof of v0.1.0 gives ${got}, expected ${earlier ?? verified}`);
       }
+      const checkProofs = (label: string, results: typeof result.checks, expected: boolean[]) => {
+        const actual = results.map(r => r.verified);
+        const ok = actual.length === expected.length && actual.every((value, i) => value === expected[i]);
+        check(ok, `${label}:${id}`, `the proofs give ${actual}, expected ${expected}`);
+      };
+      checkProofs('V-PROOFS', result.checks, proofs ?? [verified]);
+      // The combined result is already false if a predecessor failed. Check its dependents explicitly.
+      if(proofs) checkProofs('V-CHAIN', result.results, withDependencies ?? proofs);
       // JSON drops the `undefined` members.
       cases.push({
         id, cryptosuite: suite, purpose, secured: path, ...origin, verified,
+        proofs,
         verifiedEarlierText: earlier,
         error: reject && { step: FAILURES[reject.failure].step, cause: reject.cause },
       });
@@ -265,7 +289,12 @@ export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV0
       const options = optionsOf(c.options, key);
       const auxRand = auxOf(id, c.aux);
       const signer = bip340Signer(new Map([[options.verificationMethod, keys[key].secretKey]]), auxRand);
-      const { proof, trace, securedDocument } = await addProof(DOCUMENTS[document], options, signer, documentLoader);
+      const start = c.newSet ? { ...DOCUMENTS[document], proof: [] } : DOCUMENTS[document];
+      const target = c.to === undefined ? start : secured.get(c.to);
+      const { proof, trace, inputDocument, securedDocument } = await addProof(target, options, signer, documentLoader);
+      // In a set or chain, the proof signs a `proof` list: the proofs that it names, or an empty list.
+      const inList = inputDocument.proof !== undefined;
+      if(inList) out(`${dir}/inputDocument.json`, jsonFile(inputDocument));
       out(`${dir}/options.json`, jsonFile(options));
       // The .txt files hold exactly the bytes that are hashed.
       out(`${dir}/transformedDocument.txt`, utf8(trace.transformedDocument));
@@ -281,13 +310,14 @@ export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV0
         proofValue: proof.proofValue,
       }));
       await addCase(name, c.purpose, securedDocument, { create: {
-        document: `documents/${document}.json`,
+        document: inList ? `${dir}/inputDocument.json` : `documents/${document}.json`,
         options: `${dir}/options.json`,
         transformedDocument: `${dir}/transformedDocument.txt`,
         canonicalProofConfig: `${dir}/canonicalProofConfig.txt`,
         trace: `${dir}/trace.json`,
         key,
         auxRand: hex(auxRand),
+        addedTo: c.to && `${tag}-${c.to}`,
       } }, c);
     };
 
@@ -302,12 +332,15 @@ export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV0
       document.proof.proofValue = change(multibaseDecode(document.proof.proofValue));
     };
 
-    /** A case with a correct signature, so that only the check in `reject` can fail. */
+    /** Sign even when the document layer would reject the options. */
     const signInvalid = async (name: string, c: Outcome & { purpose: string; options: Json }) => {
       const { credential } = DOCUMENTS;
+      // A missing reference leaves no matches. Keep a list in the output to exercise chain verification.
+      const missing = c.options.previousProof !== undefined;
+      const input = missing ? { ...credential, proof: [] } : credential;
       const auxRand = auxOf(`${tag}-${name}`);
-      const proof = await signUnchecked(credential, optionsOf(c.options), keys.key1.secretKey, auxRand, documentLoader);
-      await addCase(name, c.purpose, { ...credential, proof }, {}, c);
+      const proof = await signUnchecked(input, optionsOf(c.options), keys.key1.secretKey, auxRand, documentLoader);
+      await addCase(name, c.purpose, { ...credential, proof: missing ? [proof] : proof }, {}, c);
     };
 
     // ---- Single proofs.
@@ -473,6 +506,45 @@ export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV0
       edit: editSignature(sig => 'u' + base64urlnopad.encode(sig)),
       purpose: 'proofValue has the wrong Multibase encoding.',
       reject: { failure: 'decode', cause: 'proofValue must use base58-btc, with the header z.' },
+    });
+
+    // ---- A proof set (P1 and P2), and a proof chain (P3 names P1 and P2, and P4 names P3).
+    const P1 = 'urn:uuid:11111111-1111-4111-8111-111111111111';
+    const P2 = 'urn:uuid:22222222-2222-4222-8222-222222222222';
+    const P3 = 'urn:uuid:33333333-3333-4333-8333-333333333333';
+    await create('proof-set-1', {
+      newSet: true, options: { id: P1 },
+      purpose: 'The first proof of a proof set: P1, made with key1. The proof member is a list with one proof. P1 signs the document with an empty proof list.',
+      proofs: [true],
+    });
+    await create('proof-set-2', {
+      to: 'proof-set-1', key: 'key2', options: { id: P2 },
+      purpose: 'A proof set: P1, and P2 made with key2. Each proof signs the document with an empty proof list.',
+      proofs: [true, true],
+    });
+    await create('proof-chain-1', {
+      to: 'proof-set-2', key: 'key3', options: { id: P3, created: '2025-01-02T00:00:00Z', previousProof: [P1, P2] },
+      purpose: 'A proof chain: P3, made with key3, names P1 and P2 in a list. P3 signs the document together with P1 and P2.',
+      proofs: [true, true, true],
+    });
+    await create('proof-chain-2', {
+      to: 'proof-chain-1', key: 'key4', options: { created: '2025-01-03T00:00:00Z', previousProof: P3 },
+      purpose: 'A longer proof chain: P4, made with key4, has no id and names P3 in a string. P4 signs the document together with P3 only.',
+      proofs: [true, true, true, true],
+    });
+    await derive('proof-chain-previous-changed', {
+      from: 'proof-chain-2', change: 'The created member of P2 is one second later.',
+      edit: d => { d.proof[1].created = '2025-01-01T00:00:01Z'; },
+      purpose: 'P2 changes after signing. P2 does not verify, and P3 does not verify because it signs P2. The signature of P4 is still correct, but P4 does not count as verified, because it names P3.',
+      proofs: [true, false, false, true],
+      withDependencies: [true, false, false, false],
+      reject: { failure: 'bip340', cause: 'P2 is not the signed proof, and P3 signs the original P2.' },
+    });
+    await signInvalid('previous-proof-missing', {
+      options: { previousProof: P1 },
+      purpose: 'The lookup of previousProof fails before the signature check. Ignoring the missing proof and using an empty proof list would make the signature verify.',
+      proofs: [false],
+      reject: { failure: 'previousProof', cause: 'No proof of the document has the id that previousProof gives.' },
     });
   }
 

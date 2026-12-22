@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { resolve } from 'node:path';
-import signed from '../../../../TestVectors/bip340-jcs-2025/signedJCS.json';
+import signed from '../../../../TestVectors/bip340-rdfc-2025/signedDataInt.json';
 import keyPair from '../../../../TestVectors/keyPair.json';
 import unsigned from '../../../../TestVectors/unsigned.json';
 import set1 from '../../../../TestVectors/proof-set-chain/signedProofSet1.json';
@@ -12,7 +12,7 @@ import temp2 from '../../../../TestVectors/proof-set-chain/proofChainTempDoc2.js
 import { pinnedDocumentLoader } from '../src/contexts.ts';
 import { keyPairFromSecret } from '../src/keys.ts';
 import { addProof, inputDocumentOf, verifyProofs } from '../src/proof-sets.ts';
-import { bip340Signer, verifyProofOf } from '../src/suite.ts';
+import { bip340Signer } from '../src/suite.ts';
 import type { Json } from '../src/util.ts';
 
 const loader = pinnedDocumentLoader(resolve(import.meta.dir, '../../contexts'));
@@ -27,7 +27,7 @@ test('select matching proofs once, in document order', () => {
   expect(input.proof).toEqual([all[0], all[2]]);
   input.proof[0].id = 'urn:changed';
   expect(all[0].id).toBe('urn:a');
-  expect(inputDocumentOf(doc, all, {})).toEqual({});
+  expect(inputDocumentOf(doc, all, {})).toEqual({ proof: [] });
   expect(inputDocumentOf(doc, all, { previousProof: [] })).toEqual({ proof: [] });
 });
 
@@ -36,7 +36,7 @@ test('a missing predecessor reports the error for the current operation', async 
   expect(() => inputDocumentOf(signed, [signed.proof], { previousProof }))
     .toThrow(/PROOF_GENERATION_ERROR: previousProof names no proof: urn:missing/);
   const doc = { ...signed, proof: [{ ...signed.proof, previousProof }, signed.proof] };
-  const result = await verifyProofs(doc, () => { throw new Error('JCS needs no document loader'); });
+  const result = await verifyProofs(doc, loader);
   expect(result.verified).toBe(false);
   expect(result.results.map(r => r.verified)).toEqual([false, true]);
   expect(result.results[0].error).toBe('PROOF_VERIFICATION_ERROR: previousProof names no proof: urn:missing');
@@ -71,9 +71,10 @@ test('the last signature still checks out when an earlier change breaks the chai
 
 for(const cryptosuite of ['bip340-jcs-2025', 'bip340-rdfc-2025']) {
   const add = (doc: Json, extra: Json) => addProof(doc, { ...options, cryptosuite, ...extra }, signer, loader);
+  const newSet = { ...unsigned, proof: [] };
 
   test(`${cryptosuite}: a proof ID is optional but must be a URL when supplied`, async () => {
-    const { proof } = await add(unsigned, {});
+    const { proof } = await add(newSet, {});
     for(const id of [17, null, ['urn:a'], '', '#relative']) {
       await expect(add(unsigned, { id })).rejects.toThrow('PROOF_GENERATION_ERROR: id must be an absolute URL string');
       const document = { ...unsigned, proof: [{ ...proof, id }, proof] };
@@ -87,24 +88,48 @@ for(const cryptosuite of ['bip340-jcs-2025', 'bip340-rdfc-2025']) {
   });
 
   test(`${cryptosuite}: add independent proofs, then bind both in document order`, async () => {
-    const a = await add(unsigned, { id: 'urn:a' });
+    const a = await add(newSet, { id: 'urn:a' });
     const b = await add(a.securedDocument, { id: 'urn:b' });
     const c = await add(b.securedDocument, { id: 'urn:c', previousProof: ['urn:b', 'urn:a', 'urn:b'] });
-    expect(a.securedDocument.proof).toEqual(a.proof);
-    expect(b.inputDocument).toEqual(unsigned);
+    expect(a.securedDocument.proof).toEqual([a.proof]);
+    expect(a.inputDocument).toEqual(newSet);
+    expect(b.inputDocument).toEqual(newSet);
     expect(b.securedDocument.proof).toEqual([a.proof, b.proof]);
     expect(c.inputDocument).toEqual(b.securedDocument);
     expect(c.securedDocument.proof).toEqual([a.proof, b.proof, c.proof]);
     expect((await verifyProofs(c.securedDocument, loader)).verified).toBe(true);
-    const empty = await verifyProofOf({ ...unsigned, proof: [] }, a.proof, loader);
-    expect(empty.verified).toBe(cryptosuite === 'bip340-rdfc-2025');
     const explicit = await add(a.securedDocument, { previousProof: [] });
-    expect(explicit.inputDocument).toEqual({ ...unsigned, proof: [] });
+    expect(explicit.inputDocument).toEqual(newSet);
     expect((await verifyProofs(explicit.securedDocument, loader)).verified).toBe(true);
   });
 
-  test(`${cryptosuite}: a missing ancestor fails its descendants, even in reverse order`, async () => {
+  // Add Proof signs the document without `proof`. In a list, Verify Proof Sets and Chains uses `proof: []`.
+  test(`${cryptosuite}: a second proof changes the input of a proof from Add Proof`, async () => {
     const a = await add(unsigned, { id: 'urn:a' });
+    expect(a.inputDocument).toEqual(unsigned);
+    expect(a.securedDocument.proof).toEqual(a.proof);
+    expect((await verifyProofs(a.securedDocument, loader)).verified).toBe(true);
+    const b = await add(a.securedDocument, {});
+    const result = await verifyProofs(b.securedDocument, loader);
+    expect(result.checks.map(r => r.verified)).toEqual([cryptosuite === 'bip340-rdfc-2025', true]);
+  });
+
+  test(`${cryptosuite}: previousProof does not turn a single proof into a list`, async () => {
+    const a = await add(unsigned, { previousProof: [] });
+    expect(a.inputDocument).toEqual(unsigned);
+    expect(a.securedDocument.proof).toEqual(a.proof);
+    const single = await verifyProofs(a.securedDocument, loader);
+    expect(single.verified).toBe(true);
+    expect(single.checks[0].verifiedDocument).toEqual(unsigned);
+    const previousProof = 'urn:missing';
+    await expect(add(unsigned, { previousProof })).rejects.toThrow('PROOF_GENERATION_ERROR: previousProof names no proof');
+    const doc = { ...unsigned, proof: { ...a.proof, previousProof } };
+    const result = await verifyProofs(doc, loader);
+    expect(result.checks[0].error).toBe('PROOF_VERIFICATION_ERROR: previousProof names no proof: urn:missing');
+  });
+
+  test(`${cryptosuite}: a missing ancestor fails its descendants, even in reverse order`, async () => {
+    const a = await add(newSet, { id: 'urn:a' });
     const b = await add(a.securedDocument, { id: 'urn:b', previousProof: 'urn:a' });
     const c = await add(b.securedDocument, { id: 'urn:c', previousProof: 'urn:b' });
     const d = await add(c.securedDocument, { previousProof: 'urn:c' });
@@ -144,7 +169,7 @@ for(const field of ['type', 'verificationMethod', 'proofPurpose']) {
 }
 
 test('reject missing and non-string references without skipping independent proofs', async () => {
-  const a = await addProof(unsigned, { ...options, id: 'urn:a' }, signer, loader);
+  const a = await addProof({ ...unsigned, proof: [] }, { ...options, id: 'urn:a' }, signer, loader);
   for(const previousProof of [['urn:a', 'urn:missing'], ['urn:a', 1], 1, null, {}]) {
     await expect(addProof(a.securedDocument, { ...options, previousProof }, signer, loader)).rejects.toThrow(/PROOF_GENERATION_ERROR:/);
     const result = await verifyProofs({ ...unsigned, proof: [{ ...signed.proof, previousProof }, a.proof] }, loader);
