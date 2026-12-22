@@ -6,6 +6,7 @@ This folder holds the generator of the test vectors of this specification. The g
 
 | File | Content |
 |------|---------|
+| `src/suite.ts` | Create Proof: the common algorithms of VC Data Integrity 1.1 with the parameters, the Signature Function, and the `@context` rule of this specification |
 | `src/keys.ts` | Multikey encoding of secp256k1 keys, and `did:key` verification methods |
 | `src/contexts.ts` | A JSON-LD document loader for the pinned contexts of `tools/vectors/contexts/` |
 | `src/jsonld.d.ts` | Types for the package `jsonld`, which has no type declarations |
