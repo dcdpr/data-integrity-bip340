@@ -100,6 +100,14 @@
             publisher: "Bitcoin Improvement Proposal",
             date: "2020-01-19",
             href: "https://github.com/bitcoin/bips/blob/2885f13d3f37890e328683166dbcbc60b488d13a/bip-0341.mediawiki"
+          },
+          "DID-KEY": {
+            authors: ["Dave Longley", "Dmitri Zagidulin", "Manu Sporny"],
+            title: "The did:key Method v0.9",
+            publisher: "W3C Credentials Community Group",
+            status: "Draft Community Group Report",
+            date: "2026-12-14",
+            href: "https://github.com/w3c-ccg/did-key-spec/blob/37f6427ad17f6821219aeb733c655b5f057f54a4/index.html"
           }
         },
         xref: ["INFRA", "VC-DATA-MODEL-2.0", "VC-DATA-INTEGRITY"],
@@ -882,6 +890,47 @@ that the protocol specifies.
         </section>
 
     </section>
+
+      <section class="informative" id="key-encoding">
+        <h3>Key Encoding</h3>
+        <p>
+A [[BIP340]] public key is the 32-byte X coordinate of a point on the curve.
+The Multikey of this specification holds a 33-byte compressed public key
+(Section [[[#multikey]]]): one byte, `0x02` or `0x03`, that gives the parity
+of the Y coordinate, followed by the X coordinate. The verification function
+uses only the X coordinate (Section [[[#verification-function]]]). Thus each
+[[BIP340]] public key has two `publicKeyMultibase` values: one with the byte
+`0x02` and one with the byte `0x03` after the prefix `0xe701`. A proof that
+verifies with a verification method that holds one of the two values also
+verifies if that verification method holds the other value.
+        </p>
+        <p>
+A proof gives no evidence for the parity byte. [[BIP340]] uses the point with
+the even Y coordinate for a public key, and states that each public key
+has two corresponding secret keys: a secret key, and its negation modulo the
+curve order. The BIP340 Sign algorithm negates the secret key if its point
+has an odd Y coordinate. A verification method whose parity byte does not
+agree with the secret key of the signer therefore verifies the same proofs,
+and proof verification does not detect the difference.
+        </p>
+        <p>
+An implementation that compares public keys therefore compares the 32-byte
+X coordinates, and not the `publicKeyMultibase` strings or the 33-byte
+values. Examples of such comparisons are a list of keys that a verifier does
+not accept, and a check that two verification methods have different keys.
+A comparison of the strings treats the two encodings of one key as two keys.
+The two encodings also give two different `did:key` identifiers [[DID-KEY]],
+because such an identifier contains the 33-byte value.
+        </p>
+        <p>
+A 32-byte public key from another protocol that uses [[BIP340]] has no parity
+byte. [[BIP340]] states that such a key is equivalent to the compressed
+public key with the first byte `0x02`. [[BIP340]] also notes that existing
+systems typically use points, or the 33-byte or 65-byte encodings of points,
+as public keys. For such a system, the two encodings are two different public
+keys, and only one of them is the public key of the secret key of the signer.
+        </p>
+      </section>
   </section>
     <section>
       <h2>Privacy Considerations</h2>
@@ -1303,7 +1352,8 @@ Internet-Draft.
 The Security Considerations section gives the security properties of
 [[BIP340]] signatures, and what an implementation needs to do to achieve them
 (Section [[[#security-considerations]]]). Version 0.1.0 had only the heading
-of that subsection.
+of that subsection. The section also has a new informative subsection: the
+key encoding.
         </li>
         <li>
 Various editorial corrections to the examples, the cross-references, and the
