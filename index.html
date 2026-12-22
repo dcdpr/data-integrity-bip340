@@ -1106,6 +1106,86 @@ an adversary affect the unforgeability of FROST.
         </section>
       </section>
 
+      <section class="informative" id="protected-data">
+        <h3>Data That a Proof Protects</h3>
+        <p>
+The <a data-cite="VC-DATA-INTEGRITY#protected-information">Protected
+Information</a> section of [[VC-DATA-INTEGRITY]] states that a data integrity
+proof protects the transformed data. The two cryptosuites transform the
+document in different ways, and thus they protect different things. Both
+cryptosuites also protect the proof configuration. It has the members of the
+proof other than `proofValue`, for example `verificationMethod`,
+`proofPurpose`, `created`, `expires`, `domain`, and `challenge`. There is one
+exception for `bip340-rdfc-2025`. If the document has an `@context` member,
+the <a data-cite="VC-DATA-INTEGRITY-1.1#ProofConfigurationAlg">Proof
+Configuration</a> algorithm puts the `@context` of the document in the place
+of an `@context` member of the proof, and the proof does not protect that
+member. If the document has no `@context` member, the step of the algorithm
+that sets this member does not change the proof configuration
+(Section [[[#bip340-cryptosuites]]]), and the proof configuration keeps an
+`@context` member of the proof.
+        </p>
+        <p>
+Neither cryptosuite protects the other proofs of a proof set, unless
+`previousProof` names them (Section [[[#multiple-proofs-and-signers]]]).
+Neither protects a resource that a URL in the document identifies. The
+<a data-cite="VC-DATA-INTEGRITY#resource-integrity">Resource Integrity</a>
+section of [[VC-DATA-INTEGRITY]] defines the `digestMultibase` member for
+that purpose. Neither protects the verification method that the verifier
+retrieves.
+        </p>
+        <p>
+For both cryptosuites, the
+<a data-cite="VC-DATA-INTEGRITY#protected-information">Protected
+Information</a> section of [[VC-DATA-INTEGRITY]] urges implementers and
+developers not to trust the information in a secured document unless the
+proof is verified, and to use the verified data that the software library
+returns.
+        </p>
+        <section id="protected-data-rdfc">
+          <h4>RDF Datasets: bip340-rdfc-2025</h4>
+          <p>
+The `bip340-rdfc-2025` cryptosuite signs the canonical N-Quads of the RDF
+dataset that the JSON-LD document represents. It protects that dataset, and
+not the JSON text. The <a data-cite="VC-DATA-INTEGRITY#protected-information">
+Protected Information</a> section of [[VC-DATA-INTEGRITY]] states that such a
+signature stays valid when the data are expressed in a different syntax. The
+<a data-cite="VC-DATA-INTEGRITY#validating-contexts">Validating Contexts</a>
+section gives an example: an application can compact a secured document
+again and omit context values that were used when the document was secured,
+and the result is valid if the proof still verifies. Thus a party can change the names of the members of the JSON-LD
+document, and the proof can still verify.
+          </p>
+          <p>
+The dataset depends on the JSON-LD contexts of the document. [[JSON-LD11]]
+notes that an attacker can alter a context that is loaded over a connection
+that is not secure, and can thus modify the active context in a way that
+compromises security. It advises an application that depends on a remote
+context for mission critical purposes to vet and to cache that context before
+the system uses it. The <a data-cite="VC-DATA-INTEGRITY#validating-contexts">Validating
+Contexts</a> section of [[VC-DATA-INTEGRITY]] requires an application to
+validate the contexts of a secured document, with its Context Validation
+algorithm or with one that gives equivalent protections. The validation
+follows the verification of the proof, and the section permits a different
+order of the steps that gives the same protections. It
+states that an application that does not check the context values against
+known good values can have security vulnerabilities, because the contexts
+give the semantics of the document.
+          </p>
+          <p>
+A JSON-LD processor can drop data without an error, for example a member
+whose term no context defines, or a relative URL. The dropped data are not in
+the dataset, and the proof does not protect them. The
+<a data-cite="VC-DATA-INTEGRITY#securing-data-losslessly">Securing Data
+Losslessly</a> section of [[VC-DATA-INTEGRITY]] requires an implementation to
+raise an error when a JSON-LD processor drops data, and to set the base URL
+to null. If an implementation of `bip340-rdfc-2025` does not do this, an
+attacker can add members that the proof does not protect to a secured
+document, and the proof still verifies.
+          </p>
+        </section>
+      </section>
+
       <section class="informative" id="multiple-proofs-and-signers">
         <h3>Multiple Proofs and Multiple Signers</h3>
         <section id="proof-sets-and-proof-chains">
@@ -1611,8 +1691,8 @@ The Security Considerations section gives the security properties of
 [[BIP340]] signatures, and what an implementation needs to do to achieve them
 (Section [[[#security-considerations]]]). Version 0.1.0 had only the heading
 of that subsection. The section also has new informative subsections: the
-key encoding, key reuse and key derivation, and multiple proofs and multiple
-signers.
+key encoding, key reuse and key derivation, the data that a proof protects,
+and multiple proofs and multiple signers.
         </li>
         <li>
 Various editorial corrections to the examples, the cross-references, and the
