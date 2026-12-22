@@ -1513,6 +1513,75 @@ combination with the signing protocol.
           </p>
         </section>
       </section>
+
+      <section class="informative" id="key-management">
+        <h3>Key Management</h3>
+        <p>
+The security of a proof depends on the protection of the secret key.
+[[NIST-SP-800-57-Part-1]] gives general guidance for the management of
+cryptographic keys. It uses the term private key for the secret key of a
+signature scheme. Some parts of that guidance are these:
+        </p>
+        <ul>
+          <li>
+In general, a key has one purpose only
+(Section [[[#key-reuse-and-derivation]]]).
+          </li>
+          <li>
+Private keys in plaintext form stay in physically protected containers,
+such as cryptographic modules and hardware security modules. A key is
+destroyed as soon as it is no longer necessary.
+          </li>
+          <li>
+A private signature key has a limited cryptoperiod. For an approved
+algorithm and key size, the recommendation is a maximum of about one to
+three years. [[NIST-SP-800-57-Part-1]] calls its
+cryptoperiods rough guidelines, and a longer or a shorter period can be
+correct for an application.
+          </li>
+          <li>
+When a key is compromised, its use to make signatures stops, and the key is
+revoked.
+          </li>
+        </ul>
+        <p>
+[[CID]] describes how a controller rotates and revokes a verification
+method. Rotation replaces a verification method with a new one, and frequent
+rotation decreases the value of one compromised verification method to an
+attacker
+(<a data-cite="cid#verification-method-rotation">Verification Method
+Rotation</a>). Revocation stops the use of a verification method for new
+proofs, and [[CID]] expects a controller to revoke a compromised
+verification method immediately
+(<a data-cite="cid#verification-method-revocation">Verification Method
+Revocation</a>). The members `expires` and `revoked` of a verification method
+give the time of expiration and the time of revocation
+(Section [[[#verification-context]]]).
+        </p>
+        <p>
+The signature of a proof that was made before a rotation or a revocation
+stays valid for the public key. The
+<a data-cite="cid#verification-method-rotation">Verification Method
+Rotation</a> section of [[CID]] states that rotation has no effect on a proof
+whose verification method is not in the latest version of the controlled
+identifier document, and that verification software can then need more
+information, such as the time when the verification method was expected to
+be valid, and a historical record. The
+<a data-cite="cid#revocation-semantics">Revocation Semantics</a> section of
+[[CID]] states that a verifier can accept a proof of a revoked verification
+method safely only if it can know the state of the controlled identifier
+document at the time when the proof was made.
+        </p>
+        <p>
+Section [[[#multikey]]] defines the `secretKeyMultibase` encoding of a
+secret key, and advises developers not to publish it and not to export it by
+default. The <a data-cite="VC-DATA-INTEGRITY-1.1#ProofSerializationAlg">
+Proof Serialization</a> algorithm of [[VC-DATA-INTEGRITY-1.1]] permits a
+signing interface in the place of the secret key bytes, so the secret key
+can stay in a separate device or service. Section [[[#key-reuse]]] describes
+the risk of a signing interface that signs each 32-byte value that it gets.
+        </p>
+      </section>
   </section>
     <section>
       <h2>Privacy Considerations</h2>
@@ -1936,8 +2005,8 @@ The Security Considerations section gives the security properties of
 (Section [[[#security-considerations]]]). Version 0.1.0 had only the heading
 of that subsection. The section also has new informative subsections: the
 key encoding, key reuse and key derivation, the data that a proof protects,
-resource starvation, the verification context, and multiple proofs and
-multiple signers.
+resource starvation, the verification context, multiple proofs and multiple
+signers, and key management.
         </li>
         <li>
 Various editorial corrections to the examples, the cross-references, and the
