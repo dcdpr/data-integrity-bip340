@@ -6,6 +6,8 @@ The generator implements the algorithms of `bip340-rdfc-2025` and `bip340-jcs-20
 
 ## Files
 
+The `v0.2.0` entry describes the scope of the set. Its inputs alone produce six files in memory: `keys.json`, four unsigned documents under `documents/`, and `manifest.json` with an empty `cases` array. The builder does not read `TestVectors/`.
+
 | File | Content |
 |------|---------|
 | `src/suite.ts` | Create Proof and Verify Proof: the common algorithms of VC Data Integrity 1.1 with the parameters, the Signature Function, the Verification Function, and the `@context` rule of this specification |
@@ -14,6 +16,7 @@ The generator implements the algorithms of `bip340-rdfc-2025` and `bip340-jcs-20
 | `src/contexts.ts` | A JSON-LD document loader for the pinned contexts of `tools/vectors/contexts/` |
 | `src/jsonld.d.ts` | Types for the package `jsonld`, which has no type declarations |
 | `src/fileset.ts` | A vector set as a list of files, and the reference of a compare |
+| `src/sets/v0.2.0.ts` | The vector set `v0.2.0`: the documents, the keys, the cases, and the expected result of each case |
 | `src/sets/v0.1.0.ts` | The vector set of `v0.1.0`, as definitions of the generator |
 | `src/reproduce.ts` | Compares the rebuilt `v0.1.0` files with a directory or Git reference; `--write` exports to a separate new or empty directory |
 
