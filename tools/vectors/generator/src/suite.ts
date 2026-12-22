@@ -1,0 +1,142 @@
+/**
+ * The cryptosuites `bip340-rdfc-2025` and `bip340-jcs-2025`, step by step.
+ *
+ * Sources of the steps:
+ *   - VC Data Integrity 1.1 (Working Draft of 2026-12-16), "Cryptosuite Common Algorithms": Create Proof,
+ *     Transformation, Hashing, Proof Configuration, Proof Serialization;
+ *   - this specification: Instantiate Cryptosuite, the section "BIP340 Cryptosuites" (the parameter values
+ *     and the rule for a document with no `@context` member), and the Signature Function.
+ *
+ * The code uses primitives only: BIP340, SHA-256, base58, JCS (RFC 8785), and RDFC-1.0. It imports no
+ * implementation of a cryptosuite, so its results are an independent check of such implementations.
+ */
+import { schnorr } from '@noble/curves/secp256k1.js';
+import { sha256 } from '@noble/hashes/sha2.js';
+import canonicalize from 'canonicalize';
+import jsonld from 'jsonld';
+import type { DocumentLoader } from './contexts.ts';
+import { multibaseEncode } from './keys.ts';
+import { type Bytes, type Json, clone, concat, SuiteError, utf8 } from './util.ts';
+
+/** The signer: it holds the secret keys and the auxiliary random data `a`. */
+export interface Signer {
+  /** BIP340 Sign(sk, m, a), where `sk` is the secret key of the verification method. Returns 64 bytes. */
+  sign(m: Bytes, verificationMethod: string): Bytes;
+}
+
+/** A signer with the given secret keys (by verification method) and one fixed `aux_rand` value. */
+export function bip340Signer(secretKeys: Map<string, Bytes>, auxRand: Bytes): Signer {
+  if(auxRand.length !== 32) throw new Error('aux_rand must have 32 bytes');
+  return {
+    sign(m, verificationMethod) {
+      const sk = secretKeys.get(verificationMethod);
+      if(!sk) throw new SuiteError('PROOF_GENERATION_ERROR', `no secret key for ${verificationMethod}`);
+      return schnorr.sign(m, sk, auxRand);
+    },
+  };
+}
+
+/** The values of one Create Proof or Verify Proof run. The vector files show them. */
+export type Trace = {
+  /** The proof configuration, after the `@context` step. */
+  proofConfig: Json;
+  canonicalProofConfig: string;
+  transformedDocument: string;
+  proofConfigHash: Bytes;
+  transformedDocumentHash: Bytes;
+  /** 64 bytes: `proofConfigHash` and then `transformedDocumentHash`. */
+  hashData: Bytes;
+  /** The BIP340 message: SHA-256 of `hashData` (32 bytes). */
+  m: Bytes;
+  /** The 64-byte signature. */
+  proofBytes: Bytes;
+};
+
+type Params = { canonScheme: 'rdfc' | 'jcs'; hashName: 'SHA-256'; proofEncoding: 'base58'; injectContext: boolean; hoistContext: boolean };
+
+/**
+ * The parameter values of the section "BIP340 Cryptosuites". `sigFunc` is the function below. Only
+ * `bip340-jcs-2025` sets `injectContext` and `hoistContext` to `true`.
+ */
+export const PARAMETERS: Record<string, Params> = {
+  'bip340-rdfc-2025': { canonScheme: 'rdfc', hashName: 'SHA-256', proofEncoding: 'base58', injectContext: false, hoistContext: false },
+  'bip340-jcs-2025': { canonScheme: 'jcs', hashName: 'SHA-256', proofEncoding: 'base58', injectContext: true, hoistContext: true },
+};
+
+// ------------------------------------------------------------------ this specification
+
+/** Signature Function (`sigFunc`), steps 1 to 3. */
+function signatureFunction(hashData: Bytes, signer: Signer, verificationMethod: string, trace: Partial<Trace>): Bytes {
+  const m = sha256(hashData);                                // step 1
+  trace.m = m;
+  const proofBytes = signer.sign(m, verificationMethod);     // step 2
+  if(proofBytes.length !== 64) throw new SuiteError('PROOF_GENERATION_ERROR', 'the signature does not have 64 bytes');
+  return proofBytes;                                         // step 3
+}
+
+// ------------------------------------------------------------------ VC Data Integrity 1.1: common functions
+
+async function canonical(value: Json, canonScheme: string, documentLoader: DocumentLoader): Promise<string> {
+  if(canonScheme === 'rdfc') {
+    return await jsonld.canonize(clone(value), { algorithm: 'RDFC-1.0', format: 'application/n-quads', documentLoader, safe: true });
+  }
+  if(canonScheme === 'jcs') return canonicalize(value) as string;
+  throw new SuiteError('PROOF_TRANSFORMATION_ERROR', `canonScheme ${canonScheme}`);
+}
+
+/** Transformation. */
+async function transformation(unsecuredDocument: Json, options: Json, cryptosuite: string, canonScheme: string, documentLoader: DocumentLoader): Promise<string> {
+  if(options.type !== 'DataIntegrityProof' || options.cryptosuite !== cryptosuite) {
+    throw new SuiteError('PROOF_TRANSFORMATION_ERROR', 'type or cryptosuite');
+  }
+  return await canonical(unsecuredDocument, canonScheme, documentLoader);
+}
+
+const XSD_DATETIME = /^-?\d{4,}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/;
+
+/**
+ * Proof Configuration, steps 1 to 7. Step 4 sets the `@context` member of the proof configuration to the
+ * `@context` member of the document. This specification adds one rule: if the document has no `@context`
+ * member, step 4 does not change the proof configuration.
+ */
+async function proofConfiguration(options: Json, cryptosuite: string, canonScheme: string, unsecuredDocument: Json, documentLoader: DocumentLoader, trace: Partial<Trace>): Promise<string> {
+  const proofConfig = clone(options);
+  if(proofConfig.type !== 'DataIntegrityProof' || proofConfig.cryptosuite !== cryptosuite) {
+    throw new SuiteError('INVALID_PROOF_CONFIGURATION', 'type or cryptosuite');
+  }
+  if(proofConfig.created !== undefined && !(typeof proofConfig.created === 'string' && XSD_DATETIME.test(proofConfig.created))) {
+    throw new SuiteError('INVALID_PROOF_DATETIME', 'created');
+  }
+  if(unsecuredDocument['@context'] !== undefined) proofConfig['@context'] = clone(unsecuredDocument['@context']);
+  trace.proofConfig = clone(proofConfig);
+  return await canonical(proofConfig, canonScheme, documentLoader);
+}
+
+/** Hashing (the SHA-256 branches). The hash input is the UTF-8 encoding of each canonical text. */
+function hashing(transformedDocument: string, canonicalProofConfig: string, hashName: string, trace: Partial<Trace>): Bytes {
+  if(hashName !== 'SHA-256') throw new Error(`hashName ${hashName}`);
+  const transformedDocumentHash = sha256(utf8(transformedDocument));
+  const proofConfigHash = sha256(utf8(canonicalProofConfig));
+  const hashData = concat(proofConfigHash, transformedDocumentHash);
+  Object.assign(trace, { transformedDocument, canonicalProofConfig, transformedDocumentHash, proofConfigHash, hashData });
+  return hashData;
+}
+
+// ------------------------------------------------------------------ VC Data Integrity 1.1: Create Proof
+
+/** Create Proof, steps 1 to 8. Returns the proof and the values of the run. */
+export async function createProof(unsecuredDocument: Json, options: Json, signer: Signer, documentLoader: DocumentLoader): Promise<{ proof: Json; trace: Trace }> {
+  const cryptosuite = options.cryptosuite;
+  const p = PARAMETERS[cryptosuite];
+  if(options.type !== 'DataIntegrityProof' || !p) throw new SuiteError('PROOF_GENERATION_ERROR', `type ${options.type}, cryptosuite ${cryptosuite}`);
+  const trace: Partial<Trace> = {};
+  const proof = clone(options);                                                                                              // step 1
+  if(p.injectContext && unsecuredDocument['@context'] !== undefined) proof['@context'] = clone(unsecuredDocument['@context']); // step 2
+  const proofConfig = await proofConfiguration(options, cryptosuite, p.canonScheme, unsecuredDocument, documentLoader, trace); // step 3
+  const transformedData = await transformation(unsecuredDocument, options, cryptosuite, p.canonScheme, documentLoader);     // step 4
+  const hashData = hashing(transformedData, proofConfig, p.hashName, trace);                                                 // step 5
+  const proofBytes = signatureFunction(hashData, signer, options.verificationMethod, trace);                                 // step 6 (Proof Serialization)
+  trace.proofBytes = proofBytes;
+  proof.proofValue = multibaseEncode(proofBytes);                                                                            // step 7 (`proofEncoding` base58)
+  return { proof, trace: trace as Trace };                                                                                   // step 8
+}
