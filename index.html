@@ -94,6 +94,13 @@
             date: "2024-06-28",
             href: "https://datatracker.ietf.org/doc/rfc9591/"
           },
+          BIP32: {
+            authors: ["Pieter Wuille"],
+            title: "Hierarchical Deterministic Wallets",
+            publisher: "Bitcoin Improvement Proposal",
+            date: "2012-02-11",
+            href: "https://github.com/bitcoin/bips/blob/2885f13d3f37890e328683166dbcbc60b488d13a/bip-0032.mediawiki"
+          },
           BIP341: {
             authors: ["Pieter Wuille", "Jonas Nick", "Anthony Towns"],
             title: "Taproot: SegWit version 1 spending rules",
@@ -1038,6 +1045,65 @@ can leak if a signer uses it for deterministic ECDSA, and for [[BIP340]] with
 a nonce that is made as [[RFC6979]] specifies.
           </p>
         </section>
+        <section id="derived-keys">
+          <h4>Derived Keys</h4>
+          <p>
+[[BIP340]] states that key generation algorithms for ECDSA, for example
+[[BIP32]] and the schemes that build on it, remain usable. The secret key is
+used directly, and the first byte of the 33-byte compressed public key is
+dropped to get the 32-byte public key.
+          </p>
+          <p>
+A [[BIP32]] child key that is not hardened is the parent key plus a tweak,
+and each party that has the parent extended public key can compute the tweak.
+[[BIP340]] states that key prefixing protects against related-key attacks
+for such keys (Section [[[#signature-security-properties]]]). A different
+risk remains. [[BIP32]] states that a parent extended public key, together
+with the secret key of one of its non-hardened children, is equivalent to the
+parent extended private key, and thus gives each key that descends from that
+parent. [[BIP32]] has hardened keys for this reason. A controller is advised
+to derive the keys of verification methods so that the leak of one secret
+key, together with an extended public key, does not expose the keys that
+have another purpose.
+          </p>
+        </section>
+        <section id="tweaked-keys">
+          <h4>Tweaked Keys</h4>
+          <p>
+Some protocols sign with a tweaked key. In [[BIP341]], the Taproot output key
+is the internal key plus a tweak, and the tweak is a tagged hash of the
+internal key and, if the output has a script tree, of the root of that tree. A key path spend has a
+[[BIP340]] signature that the tweaked secret key made, and that verifies with
+the output key.
+          </p>
+          <p>
+The cryptosuites in this specification define no tweak. The verification
+function gives the X coordinate of the public key of the verification method
+to the BIP340 Verify algorithm with no tweak (Section [[[#verification-function]]]). Thus a proof
+that a tweaked secret key made verifies only with a verification method that
+holds the tweaked public key. An internal key and its output key are two
+different [[BIP340]] public keys.
+          </p>
+          <p>
+[[BIP341]] recommends a tweak also for an output key that needs no script
+path, and gives the reason: if the output key is an aggregate of keys, a
+malicious party can add a script path that the other parties do not notice.
+That reason concerns the script path of a Taproot output. A proof of this
+specification is verified only with the BIP340 Verify algorithm. [[BIP340]]
+states that key prefixing protects against related-key attacks for keys that
+differ by an additive tweak, and names Taproot and the unhardened derivation
+of [[BIP32]] as methods that use such tweaks.
+          </p>
+          <p>
+The algorithms of the multi-party protocols
+(Section [[[#supporting-multi-signature-protocols]]]) accept tweaks as an
+input. [[BIP327]] states that the acceptance of arbitrary tweaks can
+negatively affect the security of the scheme, and recommends that signers get
+the tweaks as other specifications define them.
+[[BIP445]] states that it is an open question whether arbitrary tweaks from
+an adversary affect the unforgeability of FROST.
+          </p>
+        </section>
       </section>
   </section>
     <section>
@@ -1461,7 +1527,7 @@ The Security Considerations section gives the security properties of
 [[BIP340]] signatures, and what an implementation needs to do to achieve them
 (Section [[[#security-considerations]]]). Version 0.1.0 had only the heading
 of that subsection. The section also has new informative subsections: the
-key encoding and key reuse.
+key encoding and key reuse and key derivation.
         </li>
         <li>
 Various editorial corrections to the examples, the cross-references, and the
