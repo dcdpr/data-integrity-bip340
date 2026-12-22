@@ -123,7 +123,7 @@ const XSD_DATETIME = /^-?([1-9]\d{3,}|0\d{3})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[0
  * True for a valid XSD `dateTime`. The regular expression does not check that the day exists in the month.
  * https://www.w3.org/TR/xmlschema11-2/#con-dateTime-day
  */
-function isDateTime(value: Json): boolean {
+export function isDateTime(value: Json): boolean {
   const match = typeof value === 'string' ? XSD_DATETIME.exec(value) : null;
   if(!match) return false;
   const [year, month, day] = [Number(match[1].slice(-4)), Number(match[2]), Number(match[3])];
@@ -168,7 +168,7 @@ const values = (context: Json): Json[] => Array.isArray(context) ? context : [co
  * `@context` member of the proof, in the same order. A value that is not an array counts as one value.
  * https://www.w3.org/TR/2026/WD-vc-data-integrity-1.1-20261216/#verify-proof-0
  */
-function startsWithAllValues(securedDocument: Json, proofContext: Json): boolean {
+export function startsWithAllValues(securedDocument: Json, proofContext: Json): boolean {
   if(securedDocument['@context'] === undefined) return false;
   const want = values(proofContext);
   const have = values(securedDocument['@context']);

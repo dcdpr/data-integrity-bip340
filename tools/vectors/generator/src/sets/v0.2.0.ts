@@ -11,11 +11,14 @@
 import { schnorr } from '@noble/curves/secp256k1.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { base64urlnopad } from '@scure/base';
+import canonicalize from 'canonicalize';
 import type { DocumentLoader } from '../contexts.ts';
 import { type SetFile, jsonFile } from '../fileset.ts';
-import { type KeyPair, didKeyVerificationMethod, keyPairFromSecret, multibaseDecode, multibaseEncode } from '../keys.ts';
+import {
+  type KeyPair, didKeyVerificationMethod, keyPairFromSecret, multibaseDecode, multibaseEncode, retrievePublicKeyBytes,
+} from '../keys.ts';
 import { addProof, verifyProofs } from '../proof-sets.ts';
-import { CONTEXT_CHECK, PARAMETERS, bip340Signer, canonical } from '../suite.ts';
+import { CONTEXT_CHECK, PARAMETERS, bip340Signer, canonical, isDateTime, startsWithAllValues } from '../suite.ts';
 import { type Bytes, type Json, clone, concat, hex, utf8 } from '../util.ts';
 import { type Check, JCS, PURPOSE, RDFC, TYPE } from './common.ts';
 
@@ -111,6 +114,8 @@ const FAILURES = {
 type Outcome = {
   /** The case must not verify: the step that rejects it, and the cause in words. */
   reject?: { failure: keyof typeof FAILURES; cause: string };
+  /** The result with the `@context` steps of `v0.1.0`, if it differs. */
+  earlier?: boolean;
 };
 
 /** What a case signs, and how. The defaults give the base case: the credential, signed with `key1`. */
@@ -150,6 +155,31 @@ export async function signUnchecked(
   const hashData = concat(await hash({ ...options, ...context }), await hash(document));
   const signature = schnorr.sign(sha256(hashData), secretKey, auxRand);
   return { ...options, ...(injectContext ? context : {}), proofValue: multibaseEncode(signature) };
+}
+
+const reversed = (o: Json): Json => Object.fromEntries(Object.entries(o).reverse());
+
+/**
+ * Run the `@context` steps of v0.1.0 JCS with the current key rules. Both texts check the same ordered prefix.
+ * v0.1.0 hashes the options as received, even when only the document has an `@context`.
+ * https://github.com/dcdpr/data-integrity-bip340/blob/v0.1.0/index.html#L927-L1136
+ */
+export function verifyEarlierJcs({ proof, ...document }: Json): boolean {
+  const { proofValue, ...options } = proof;
+  const hash = (value: Json) => sha256(utf8(canonicalize(value) as string));
+  try {
+    const proofBytes = multibaseDecode(proofValue);
+    if(options['@context'] !== undefined) {
+      if(!startsWithAllValues(document, options['@context'])) return false;
+      document['@context'] = options['@context'];
+    }
+    if(options.type !== TYPE || options.cryptosuite !== JCS) return false;
+    if(options.created !== undefined && !isDateTime(options.created)) return false;
+    const m = sha256(concat(hash(options), hash(document)));
+    return schnorr.verify(proofBytes, m, retrievePublicKeyBytes(options.verificationMethod).slice(-32));
+  } catch {
+    return false;
+  }
 }
 
 export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV020> {
@@ -196,7 +226,7 @@ export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV0
     };
 
     /** Add a case to the manifest, and compare its expected result with Verify Proof. */
-    const addCase = async (name: string, purpose: string, document: Json, origin: Json, { reject }: Outcome) => {
+    const addCase = async (name: string, purpose: string, document: Json, origin: Json, { reject, earlier }: Outcome) => {
       const id = `${tag}-${name}`;
       const path = `cases/${id}/secured.json`;
       out(path, jsonFile(document));
@@ -215,9 +245,14 @@ export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV0
         const matches = errors.length > 0 && errors.every(e => FAILURES[reject.failure].error.test(e));
         check(matches, `V-STEP:${id}`, `expected ${reject.failure}, got: ${errors.join('; ') || 'no failed proof'}`);
       }
+      if(suite === JCS && !Array.isArray(document.proof)) {
+        const got = verifyEarlierJcs(document);
+        check(got === (earlier ?? verified), `V-EARLIER:${id}`, `Verify Proof of v0.1.0 gives ${got}, expected ${earlier ?? verified}`);
+      }
       // JSON drops the `undefined` members.
       cases.push({
         id, cryptosuite: suite, purpose, secured: path, ...origin, verified,
+        verifiedEarlierText: earlier,
         error: reject && { step: FAILURES[reject.failure].step, cause: reject.cause },
       });
     };
@@ -299,6 +334,67 @@ export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV0
     await create('minimal', {
       document: 'credential-minimal',
       purpose: 'A document with one context.',
+    });
+
+    // ---- The `@context` of the proof options, the proof, and the document.
+    await create('options-with-context', {
+      options: { '@context': [V2, EXAMPLES] },
+      purpose: 'The proof options have the same @context as the document, and the proof keeps it. The proof configuration takes its @context from the document.',
+    });
+    if(suite === JCS) {
+      await create('no-context', {
+        document: 'credential-no-context',
+        purpose: 'Neither the document nor the proof options have an @context, so the proof and the proof configuration have none.',
+      });
+      await create('no-context-options-with-context', {
+        document: 'credential-no-context', options: { '@context': [V2, EXAMPLES] },
+        purpose: 'The proof options have an @context, but the document has none. Create Proof signs the @context of the options, and Verify Proof rejects the result.',
+        reject: { failure: 'context', cause: 'The proof has an @context, and the document has none.' },
+      });
+      await derive('proof-context-removed', {
+        from: 'even-key', change: 'The proof has no @context.',
+        edit: d => { delete d.proof['@context']; },
+        purpose: 'The @context of the proof is removed after signing. The proof configuration takes its @context from the document, so the signed bytes do not change, and the proof verifies.',
+        earlier: false,
+      });
+      await derive('proof-context-extended', {
+        from: 'minimal', change: 'The @context of the proof has one more value at the end.',
+        edit: d => { d.proof['@context'].push(EXAMPLES); },
+        purpose: 'The @context of the proof gets a second value after signing. The @context of the document has only the first one.',
+        reject: { failure: 'context', cause: 'The @context of the proof is not the signed value.' },
+      });
+    }
+    await derive('proof-context-order', {
+      from: 'options-with-context', change: 'The values in the @context of the proof are in the opposite order.',
+      edit: d => { d.proof['@context'].reverse(); },
+      ...(suite === JCS ? {
+        purpose: 'The @context values of the proof change order after signing. They must be in the same order as in the document.',
+        reject: { failure: 'context', cause: 'The @context of the proof is not the signed value.' },
+      } : {
+        purpose: 'The @context values of the proof change order after signing. Verify Proof does not use the @context of the proof, so the proof verifies.',
+      }),
+    });
+    await derive('document-context-extended', {
+      from: 'minimal', change: 'The @context of the document has one more value at the end.',
+      edit: d => { d['@context'].push(EXAMPLES); },
+      purpose: suite === JCS
+        ? 'The @context of the document gets one more value after signing. It still starts with the @context of the proof, so Verify Proof uses the @context of the proof, and the proof verifies. The verified document has the @context of the proof.'
+        : 'The @context of the document gets one more value after signing. The new context changes no term of this document, so the RDF datasets do not change, and the proof verifies.',
+    });
+    await derive('document-context-order', {
+      from: 'even-key', change: 'The values in the @context of the document are in the opposite order.',
+      edit: d => { d['@context'].reverse(); },
+      ...(suite === JCS ? {
+        purpose: 'The @context values of the document change order after signing. The @context must start with the values of the proof in the same order.',
+        reject: { failure: 'context', cause: 'The @context of the document is not the signed value.' },
+      } : {
+        purpose: 'The @context values of the document change order after signing. The order of these two contexts changes no term, so the RDF datasets do not change, and the proof verifies.',
+      }),
+    });
+    await derive('member-order', {
+      from: 'even-key', change: 'The members of the document and of the proof are in the opposite order.',
+      edit: ({ proof, ...rest }) => ({ proof: reversed(proof), ...reversed(rest) }),
+      purpose: 'The member order of the JSON text changes after signing. The canonical forms do not change, so the proof verifies.',
     });
 
     // ---- Cases that must not verify.
