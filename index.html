@@ -1105,6 +1105,42 @@ an adversary affect the unforgeability of FROST.
           </p>
         </section>
       </section>
+
+      <section class="informative" id="multiple-proofs-and-signers">
+        <h3>Multiple Proofs and Multiple Signers</h3>
+        <section id="proof-sets-and-proof-chains">
+          <h4>Proof Sets and Proof Chains</h4>
+          <p>
+Each proof of a proof set protects the document without the other proofs.
+The <a data-cite="VC-DATA-INTEGRITY#understanding-proof-sets-and-proof-chains">
+Understanding Proof Sets and Proof Chains</a> section of
+[[VC-DATA-INTEGRITY]] states that a holder, or another intermediary, can
+remove a proof from a proof set, and that the secured document still
+verifies. A party can also add a proof. A verifier that needs the proofs of
+specific signers checks that a proof of each of these signers is present and
+verifies. It does not rely on the number of proofs: two verification methods
+can have the same key (Section [[[#key-encoding]]]).
+          </p>
+          <p>
+A proof with a `previousProof` member protects the document together with
+the proofs that the member names. The
+<a data-cite="VC-DATA-INTEGRITY#verify-proof-sets-and-chains">Verify Proof
+Sets and Chains</a> section of [[VC-DATA-INTEGRITY]] states that such a proof
+is verified only if the proofs that it names are also verified. A proof
+chain does not protect a proof that no other proof names. A party can thus
+remove the last proof of a chain.
+          </p>
+          <p>
+A proof set can have proofs of different cryptosuites. The
+<a data-cite="VC-DATA-INTEGRITY#agility-and-layering">Agility and
+Layering</a> section of [[VC-DATA-INTEGRITY]] urges developers to use more
+than one cryptographic algorithm in parallel for signed content that might
+need protection for a year or longer. The protection then continues if one
+algorithm fails. This is true only for a verifier that requires a proof of
+each of the algorithms, because a party can remove a proof from a proof set.
+          </p>
+        </section>
+      </section>
   </section>
     <section>
       <h2>Privacy Considerations</h2>
@@ -1527,7 +1563,7 @@ The Security Considerations section gives the security properties of
 [[BIP340]] signatures, and what an implementation needs to do to achieve them
 (Section [[[#security-considerations]]]). Version 0.1.0 had only the heading
 of that subsection. The section also has new informative subsections: the
-key encoding and key reuse and key derivation.
+key encoding, key reuse and key derivation, and multiple proofs.
         </li>
         <li>
 Various editorial corrections to the examples, the cross-references, and the
