@@ -1,7 +1,7 @@
 /** Files in a vector set and readers for the reference used for comparison. */
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { accessSync, constants, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, posix } from 'node:path';
 import { type Bytes, type Json, utf8 } from './util.ts';
 
 export type FileClass =
@@ -92,4 +92,43 @@ export function compareSet(files: SetFile[], reference: Reference): { difference
     }
   }
   return { differences, extra: [...remaining] };
+}
+
+/** Reject unsafe paths and unusable destinations before overwriting the first file. */
+function checkTargets(files: SetFile[], dir: string): void {
+  const root = lstatSync(dir, { throwIfNoEntry: false });
+  if(root && !root.isDirectory()) throw new Error(`expected a directory: ${dir}`);
+  // The same walk as comparison rejects links and special files, including in subdirectories.
+  const existing = new Set(root ? directoryReference(dir).list() : []);
+  const paths = new Set(files.map(f => f.path));
+  if(paths.size !== files.length) throw new Error('duplicate path in the built set');
+  for(const path of paths) {
+    if(isAbsolute(path) || path.includes('\\') || path.split('/').some(p => !p || p === '.' || p === '..')) {
+      throw new Error(`invalid set path: ${path}`);
+    }
+    for(let parent = posix.dirname(path); parent !== '.'; parent = posix.dirname(parent)) {
+      if(paths.has(parent) || existing.has(parent)) throw new Error(`expected a directory: ${parent}`);
+    }
+    if(!root) continue;
+    const target = join(dir, path);
+    const entry = lstatSync(target, { throwIfNoEntry: false });
+    if(entry) {
+      if(!entry.isFile() || entry.nlink !== 1) throw new Error(`expected an unshared regular file: ${target}`);
+      accessSync(target, constants.R_OK | constants.W_OK);
+    } else {
+      let parent = dirname(target);
+      while(parent !== dir && !lstatSync(parent, { throwIfNoEntry: false })) parent = dirname(parent);
+      accessSync(parent, constants.W_OK | constants.X_OK);
+    }
+  }
+}
+
+/** Write the files of a set below a directory. */
+export function writeSet(files: SetFile[], dir: string): void {
+  checkTargets(files, dir);
+  for(const { path, bytes } of files) {
+    const target = join(dir, path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, bytes);
+  }
 }

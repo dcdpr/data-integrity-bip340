@@ -16,6 +16,7 @@ The generator implements the algorithms of `bip340-rdfc-2025` and `bip340-jcs-20
 | `src/fileset.ts` | Vector files, reference readers, and byte-for-byte comparison |
 | `src/sets/common.ts` | Check type and proof constants shared by the vector sets |
 | `src/sets/v0.2.0.ts` | Builds `keys.json`, four unsigned documents and `manifest.json` in memory without reading `TestVectors/`. The `cases` array is empty. |
+| `src/generate.ts` | Writes the set `v0.2.0` to a folder, or compares it with one |
 | `src/sets/v0.1.0.ts` | Rebuilds the `v0.1.0` single proofs, proof set, and chain in memory |
 | `src/reproduce.ts` | Compares the rebuilt `v0.1.0` files with a directory or Git reference |
 
