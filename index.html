@@ -1184,6 +1184,55 @@ attacker can add members that the proof does not protect to a secured
 document, and the proof still verifies.
           </p>
         </section>
+        <section id="protected-data-jcs">
+          <h4>JSON Values: bip340-jcs-2025</h4>
+          <p>
+The `bip340-jcs-2025` cryptosuite signs the canonical JSON text of the
+document [[RFC8785]]. It protects the JSON values: the names of the members,
+the strings, the numbers, the literals, and the order of the items of each
+array. It does not protect the white space, or the order of the members of
+an object.
+          </p>
+          <p>
+It does not protect the meaning that a JSON-LD context gives to the names of
+the members. The cryptosuite protects the `@context` member as a JSON value,
+but the content of a context that a URL identifies is not a part of the
+signed data. The
+<a data-cite="VC-DATA-INTEGRITY#canonicalization-method-security">
+Canonicalization Method Security</a> section of [[VC-DATA-INTEGRITY]]
+describes a cryptosuite with the JSON Canonicalization Scheme as an
+attractive approach for an application that uses only JSON and does not
+depend on RDF semantics. For an application that uses JSON-LD and needs to
+secure the semantics of the document, it describes a cryptosuite with RDF
+Dataset Canonicalization as an attractive approach.
+          </p>
+          <p>
+The cryptosuite sets the |hoistContext| parameter to `true`
+(Section [[[#bip340-cryptosuites]]]). If the proof has an `@context` member,
+the <a data-cite="VC-DATA-INTEGRITY-1.1#verify-proof-0">Verify Proof</a>
+algorithm of [[VC-DATA-INTEGRITY-1.1]] checks that the `@context` of the
+secured document starts with the values of the `@context` of the proof, in
+the same order. It then verifies the document with the `@context` of the
+proof. The proof does
+not protect the values that follow in the `@context` of the secured
+document. The verified document that the algorithm returns has the
+`@context` of the proof.
+          </p>
+          <p>
+[[RFC8785]] requires data that conform to I-JSON [[RFC7493]]: no object has
+two members with the same name, and each number is expressible as an
+IEEE 754 double-precision value. [[RFC8259]] states that the behavior of
+software is unpredictable for an object with duplicate names: many
+implementations report only the last member, and others report an error.
+[[RFC7493]] states that a sender cannot expect a receiver to treat an integer
+outside the range [-(2<sup>53</sup>)+1, 2<sup>53</sup>-1] as an exact value.
+If the software of the verifier and the software of the application parse
+such data in different ways, the application can act on values that the
+proof does not protect. [[RFC8785]] requires an application to check that
+received data conform to I-JSON, and to verify the signature, before it acts
+on the data. It recommends JSON strings for numbers that need more precision.
+          </p>
+        </section>
       </section>
 
       <section class="informative" id="multiple-proofs-and-signers">
