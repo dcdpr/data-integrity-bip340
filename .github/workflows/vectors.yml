@@ -1,4 +1,5 @@
-# Offline check of the files in TestVectors/. See TestVectors/README.md.
+# Offline checks of the files in TestVectors/, and the type check of the vector generator.
+# See TestVectors/README.md.
 name: vectors
 
 on:
@@ -29,3 +30,30 @@ jobs:
           PY="$(command -v python)"
           offline "$PY" -I -B tools/vectors/check.py --root . --known-failures tools/vectors/known-failures.json
           offline "$PY" -I -B tools/vectors/mutate.py --root .
+
+  generator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tools/vectors/generator
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The reproduce check reads TestVectors/ at the commit of v0.1.0.
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.4"
+      - name: Install the pinned packages
+        run: bun install --frozen-lockfile
+      - name: Check the types
+        run: bun x tsc --noEmit
+      - name: Build the 2 vector sets again and compare each file, with no network
+        run: |
+          # A new network namespace has no network. setpriv drops root again.
+          offline() { sudo unshare --net -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups env HOME="$HOME" "$@"; }
+          BUN="$(command -v bun)"
+          offline "$BUN" src/reproduce.ts --ref 1202bcc2bb879f98d94bfd1fd38ca11a98e1e065
+          offline "$BUN" src/generate.ts --check

@@ -12,6 +12,7 @@ The generator implements the algorithms of `bip340-rdfc-2025` and `bip340-jcs-20
 | `src/proof-sets.ts` | Proof sets and proof chains: the input document of each proof |
 | `src/keys.ts` | Multikey encoding of secp256k1 keys, and `did:key` verification methods |
 | `src/contexts.ts` | A JSON-LD document loader for the pinned contexts of `tools/vectors/contexts/` |
+| `src/jsonld.d.ts` | Types for the package `jsonld`, which has no type declarations |
 | `src/fileset.ts` | A vector set as a list of files, and the reference of a compare |
 | `src/sets/v0.2.0.ts` | The vector set `v0.2.0`: the documents, the keys, the cases, and the expected result of each case |
 | `src/generate.ts` | Write the set `v0.2.0`, or compare it with its folder |
@@ -23,11 +24,14 @@ The generator implements the algorithms of `bip340-rdfc-2025` and `bip340-jcs-20
 ```
 cd tools/vectors/generator
 bun install --frozen-lockfile
+bun x tsc --noEmit
 bun src/generate.ts --check
 bun src/reproduce.ts --ref 1202bcc2bb879f98d94bfd1fd38ca11a98e1e065
 ```
 
-`bun install` gets the packages from the network. The 2 commands make no network request: the JSON-LD contexts come from `tools/vectors/contexts/`, and the generator compares the SHA-256 digest of each context with `manifest.json`.
+`bun install` gets the packages from the network. `bun x tsc --noEmit` checks the types of each file in `src/` with the settings of `tsconfig.json`, and it writes no file. The 2 last commands make no network request: the JSON-LD contexts come from `tools/vectors/contexts/`, and the generator compares the SHA-256 digest of each context with `manifest.json`.
+
+The job `generator` of the workflow `.github/workflows/vectors.yml` runs these commands on each pull request and on each push to `main`, with bun 1.4.4. It runs the 2 last commands with no network.
 
 ## The vector set `v0.2.0`
 

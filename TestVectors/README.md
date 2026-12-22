@@ -1,8 +1,10 @@
 # Test vectors
 
-This directory holds the test vectors of the Data Integrity BIP340 Cryptosuites specification. The Test Vectors appendix of `index.html` shows most of these files.
+This directory holds the test vectors of the Data Integrity BIP340 Cryptosuites specification, in 2 sets.
 
-The files came from the generator https://github.com/LegReq/bip340-cryptosuite-test-vectors. The commit of the generator that made them is not recorded.
+The first set is the 40 files of `v0.1.0`: each file of this directory that is not this file and is not in `negative/` or `v0.2.0/`. The Test Vectors appendix of `index.html` shows most of these files. The files came from the generator https://github.com/LegReq/bip340-cryptosuite-test-vectors, the LegReq generator in the text below. The commit of that generator that made them is not recorded.
+
+The second set is `v0.2.0/`. The generator of this repository, in `tools/vectors/generator/`, makes each file of that folder. `v0.2.0/README.md` describes the set, and `tools/vectors/generator/README.md` describes the generator.
 
 ## Check the vectors
 
@@ -15,6 +17,8 @@ venv/bin/python -I -B tools/vectors/check.py --root . --known-failures tools/vec
 ```
 
 The check makes no network request. The first lines of `tools/vectors/check.py` describe the assertions and the results.
+
+The check does not read `v0.2.0/`. The job `generator` of the same workflow runs the generator for the 2 sets: it builds the set `v0.2.0` again and compares each file with `v0.2.0/`, and it builds the 40 files of `v0.1.0` again and compares each file with `TestVectors/` at the commit of `v0.1.0`. `tools/vectors/generator/README.md` gives the commands.
 
 `tools/vectors/known-failures.json` lists the known defects of these files: the member name `privateKeyMultibase` in the 5 key pairs, 3 key pairs in which the first byte of the public key does not agree with the secret key, and 4 signatures with no recorded `aux_rand`. Each entry is one defect, with the value that each of its assertions gives now. The check fails if a listed assertion passes, or if it fails with a different value. Thus the change that corrects a defect must remove the entry of that defect.
 
@@ -79,7 +83,7 @@ A verifier must reject each of these 2 signed credentials. The check runs Verify
 | `negative/proofValueBase64url.rdfc.json` | `bip340-rdfc-2025/signedDataInt.json` with a base64url `proofValue` (header `u`) of the same 64 signature bytes. |
 | `negative/proofValueBase64url.jcs.json` | `bip340-jcs-2025/signedJCS.json` with a base64url `proofValue` (header `u`) of the same 64 signature bytes. |
 
-These 3 files did not come from the generator: each vector is a copy of the signed credential with the `proofValue` encoded again.
+These 3 files did not come from a generator: each vector is a copy of the signed credential with the `proofValue` encoded again.
 
 The specification requires the base-58-btc header (`z`) for `proofValue`. The `errorType` of each entry is `pending` until the specification maps each failure to an error type.
 
@@ -96,4 +100,4 @@ The check reads this table. It signs each message again with the `aux_rand` of t
 | `proof-set-chain/proofChainConfigSigned1.json` | `keyPair3` | not known |
 | `proof-set-chain/proofChainConfigSigned2.json` | `keyPair4` | not known |
 
-The generator did not record the `aux_rand` of the 4 proof set and chain signatures. These signatures verify, but nobody can reproduce them. This is a known failure.
+The LegReq generator did not record the `aux_rand` of the 4 proof set and chain signatures. These signatures verify, but nobody can reproduce them. This is a known failure.

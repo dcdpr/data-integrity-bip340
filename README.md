@@ -14,5 +14,7 @@ Draft specification: https://dcdpr.github.io/data-integrity-bip340/
 
 # Test Vectors
 
-Test vectors were generated using the following library: https://github.com/LegReq/bip340-cryptosuite-test-vectors
+The test vectors are in [`TestVectors/`](TestVectors/README.md), in 2 sets. The files of the first set, `v0.1.0`, were generated using the following library: https://github.com/LegReq/bip340-cryptosuite-test-vectors
+
+The generator in [`tools/vectors/generator/`](tools/vectors/generator/README.md) makes the second set, `v0.2.0`.
 
