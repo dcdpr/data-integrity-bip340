@@ -8,13 +8,15 @@
  * Each case states its expected result. The builder runs Verify Proof on the case, and a different result is a
  * failed check, so `generate.ts` writes nothing.
  */
+import { schnorr } from '@noble/curves/secp256k1.js';
 import { sha256 } from '@noble/hashes/sha2.js';
+import { base64urlnopad } from '@scure/base';
 import type { DocumentLoader } from '../contexts.ts';
 import { type SetFile, jsonFile } from '../fileset.ts';
-import { type KeyPair, didKeyVerificationMethod, keyPairFromSecret, multibaseEncode } from '../keys.ts';
+import { type KeyPair, didKeyVerificationMethod, keyPairFromSecret, multibaseDecode, multibaseEncode } from '../keys.ts';
 import { addProof, verifyProofs } from '../proof-sets.ts';
-import { bip340Signer } from '../suite.ts';
-import { type Bytes, type Json, hex, utf8 } from '../util.ts';
+import { CONTEXT_CHECK, PARAMETERS, bip340Signer, canonical } from '../suite.ts';
+import { type Bytes, type Json, clone, concat, hex, utf8 } from '../util.ts';
 import { type Check, JCS, PURPOSE, RDFC, TYPE } from './common.ts';
 
 export const SET_NAME = 'v0.2.0';
@@ -71,8 +73,48 @@ const DOCUMENTS: Record<string, Json> = {
   'credential-no-context': CREDENTIAL_NO_CONTEXT,
 };
 
+/**
+ * The first failing step in this generator and the error that identifies it.
+ * https://www.w3.org/TR/2026/WD-vc-data-integrity-1.1-20261216/#verify-proof-0
+ * https://www.w3.org/TR/vc-data-integrity/#securing-data-losslessly
+ * https://dcdpr.github.io/data-integrity-bip340/#multikey
+ * https://dcdpr.github.io/data-integrity-bip340/#verification-function
+ */
+const FAILURES = {
+  decode: {
+    step: 'Verify Proof, step 4: proofValue is not a base58-btc Multibase value',
+    error: /base58-btc Multibase/,
+  },
+  context: {
+    step: 'Verify Proof, step 5: the @context of the document does not start with the @context of the proof',
+    error: new RegExp(`^${CONTEXT_CHECK}$`),
+  },
+  droppedData: {
+    step: 'Verify Proof, step 6 (Transformation): JSON-LD processing drops data',
+    error: /^Safe mode validation error/,
+  },
+  created: {
+    step: 'Verify Proof, step 7 (Proof Configuration, step 3): created is not a valid XSD dateTime',
+    error: /^INVALID_PROOF_DATETIME/,
+  },
+  publicKey: {
+    step: 'Verify Proof, step 9: the verification method does not give a compressed secp256k1 public key',
+    error: /^INVALID_VERIFICATION_METHOD/,
+  },
+  bip340: {
+    step: 'Verification Function, step 3: BIP340 Verify gives false',
+    error: /^BIP340 Verify gives false$/,
+  },
+};
+
+/** The expected result of a case. By default, the case verifies. */
+type Outcome = {
+  /** The case must not verify: the step that rejects it, and the cause in words. */
+  reject?: { failure: keyof typeof FAILURES; cause: string };
+};
+
 /** What a case signs, and how. The defaults give the base case: the credential, signed with `key1`. */
-type CreateCase = {
+type CreateCase = Outcome & {
   purpose: string;
   /** The name of a document in `DOCUMENTS`. */
   document?: string;
@@ -83,6 +125,9 @@ type CreateCase = {
   options?: Json;
 };
 
+/** A change to the secured document of the case `from`, made after signing. */
+type DeriveCase = Outcome & { purpose: string; from: string; change: string; edit: (document: Json) => Json | void };
+
 export type BuiltV020 = { files: SetFile[]; checks: Check[]; cases: Json[] };
 
 const auxOf = (id: string, fill?: number): Bytes =>
@@ -91,6 +136,21 @@ const auxOf = (id: string, fill?: number): Bytes =>
 /** The verification method of a key pair, with another first byte in the 33-byte public key data. */
 const withFirstByte = (key: KeyPair, byte: number): string =>
   didKeyVerificationMethod(multibaseEncode(Uint8Array.of(0xe7, 0x01, byte, ...key.publicKey.slice(1))));
+
+/**
+ * Sign without the checks of Create Proof. The signature is correct, so a verifier that does not make the check
+ * of the case accepts the proof.
+ */
+export async function signUnchecked(
+  document: Json, options: Json, secretKey: Bytes, auxRand: Bytes, documentLoader: DocumentLoader,
+): Promise<Json> {
+  const { canonScheme, injectContext } = PARAMETERS[options.cryptosuite];
+  const context = document['@context'] === undefined ? {} : { '@context': document['@context'] };
+  const hash = async (value: Json) => sha256(utf8(await canonical(value, canonScheme, documentLoader)));
+  const hashData = concat(await hash({ ...options, ...context }), await hash(document));
+  const signature = schnorr.sign(sha256(hashData), secretKey, auxRand);
+  return { ...options, ...(injectContext ? context : {}), proofValue: multibaseEncode(signature) };
+}
 
 export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV020> {
   const files: SetFile[] = [];
@@ -120,6 +180,8 @@ export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV0
   for(const [name, value] of Object.entries(DOCUMENTS)) out(`documents/${name}.json`, jsonFile(value));
 
   for(const [tag, suite] of Object.entries(SUITES)) {
+    const secured = new Map<string, Json>();
+
     /** Proof options in the member order of the `v0.1.0` vectors. JSON drops the `undefined` members. */
     const optionsOf = (overrides: Json, key = 'key1'): Json => {
       // Reserve the position of id, then omit undefined members before signing, not just when writing JSON.
@@ -134,13 +196,30 @@ export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV0
     };
 
     /** Add a case to the manifest, and compare its expected result with Verify Proof. */
-    const addCase = async (name: string, purpose: string, document: Json, origin: Json) => {
+    const addCase = async (name: string, purpose: string, document: Json, origin: Json, { reject }: Outcome) => {
       const id = `${tag}-${name}`;
       const path = `cases/${id}/secured.json`;
       out(path, jsonFile(document));
+      secured.set(name, document);
       const result = await verifyProofs(document, documentLoader);
-      check(result.verified, `V-RESULT:${id}`, `Verify Proof gives ${result.verified}`);
-      cases.push({ id, cryptosuite: suite, purpose, secured: path, ...origin, verified: true });
+      const verified = reject === undefined;
+      check(result.verified === verified, `V-RESULT:${id}`, `Verify Proof gives ${result.verified}, expected ${verified}`);
+      if(reject) {
+        const errors = result.checks.filter(r => !r.verified).map(({ error, trace }) => {
+          // JSON-LD can report the same error when canonicalizing the document or the proof configuration.
+          if(trace.transformedDocument !== undefined && error && FAILURES.droppedData.error.test(error)) {
+            return `Proof Configuration: ${error}`;
+          }
+          return error ?? (trace.m ? 'BIP340 Verify gives false' : 'no verification message');
+        });
+        const matches = errors.length > 0 && errors.every(e => FAILURES[reject.failure].error.test(e));
+        check(matches, `V-STEP:${id}`, `expected ${reject.failure}, got: ${errors.join('; ') || 'no failed proof'}`);
+      }
+      // JSON drops the `undefined` members.
+      cases.push({
+        id, cryptosuite: suite, purpose, secured: path, ...origin, verified,
+        error: reject && { step: FAILURES[reject.failure].step, cause: reject.cause },
+      });
     };
 
     /** Run Create Proof and record its inputs and intermediate values. */
@@ -174,7 +253,26 @@ export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV0
         trace: `${dir}/trace.json`,
         key,
         auxRand: hex(auxRand),
-      } });
+      } }, c);
+    };
+
+    const derive = async (name: string, c: DeriveCase) => {
+      const base = secured.get(c.from);
+      const copy = clone(base);
+      const document = c.edit(copy) ?? copy;
+      check(JSON.stringify(document) !== JSON.stringify(base), `D-CHANGED:${tag}-${name}`, `the document differs from ${tag}-${c.from}`);
+      await addCase(name, c.purpose, document, { derivedFrom: `${tag}-${c.from}`, change: c.change }, c);
+    };
+    const editSignature = (change: (signature: Bytes) => string) => (document: Json) => {
+      document.proof.proofValue = change(multibaseDecode(document.proof.proofValue));
+    };
+
+    /** A case with a correct signature, so that only the check in `reject` can fail. */
+    const signInvalid = async (name: string, c: Outcome & { purpose: string; options: Json }) => {
+      const { credential } = DOCUMENTS;
+      const auxRand = auxOf(`${tag}-${name}`);
+      const proof = await signUnchecked(credential, optionsOf(c.options), keys.key1.secretKey, auxRand, documentLoader);
+      await addCase(name, c.purpose, { ...credential, proof }, {}, c);
     };
 
     // ---- Single proofs.
@@ -201,6 +299,84 @@ export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV0
     await create('minimal', {
       document: 'credential-minimal',
       purpose: 'A document with one context.',
+    });
+
+    // ---- Cases that must not verify.
+    await derive('document-changed', {
+      from: 'even-key', change: 'credentialSubject.alumniOf has another value.',
+      edit: d => { d.credentialSubject.alumniOf = 'Another School'; },
+      purpose: 'A value in the document changes after signing.',
+      reject: { failure: 'bip340', cause: 'The document is not the signed document.' },
+    });
+    // The credentials v2 context has no term for this member, so JSON-LD processing drops it.
+    await derive('undefined-member', {
+      from: 'minimal', change: 'The document has the new member nickname, which its @context does not define.',
+      edit: d => { d.nickname = 'Not signed'; },
+      ...(suite === JCS ? {
+        purpose: 'A member that the @context does not define is added after signing. JCS covers each member of the document.',
+        reject: { failure: 'bip340', cause: 'The document is not the signed document.' },
+      } : {
+        purpose: 'A member that the @context does not define is added after signing. JSON-LD processing drops it, so the RDF dataset is still the signed one. A verifier must raise an error for dropped data.',
+        reject: { failure: 'droppedData', cause: 'The proof does not protect the new member.' },
+      }),
+    });
+    await derive('proof-option-changed', {
+      from: 'even-key', change: 'proof.created is one second later.',
+      edit: d => { d.proof.created = '2025-01-01T00:00:01Z'; },
+      purpose: 'A proof option changes after signing.',
+      reject: { failure: 'bip340', cause: 'The proof configuration is not the signed proof configuration.' },
+    });
+    await signInvalid('created-invalid', {
+      options: { created: '2025-02-30T00:00:00Z' },
+      purpose: 'The value of created is 30 February. The signature is correct for it.',
+      reject: { failure: 'created', cause: 'The date does not exist, so created is not a valid XSD dateTime.' },
+    });
+    await derive('verification-method-changed', {
+      from: 'even-key', change: 'proof.verificationMethod names key3.',
+      edit: d => { d.proof.verificationMethod = keys.key3.verificationMethod; },
+      purpose: 'The verification method changes to another key after signing.',
+      reject: { failure: 'bip340', cause: 'The proof configuration is not the signed one, and the public key is not the key of the signer.' },
+    });
+    await signInvalid('public-key-first-byte', {
+      options: { verificationMethod: withFirstByte(keys.key1, 0x04) },
+      purpose: 'The public key data starts with 04 in place of 02. The last 32 bytes are the key of the signer, and the signature is correct for them.',
+      reject: { failure: 'publicKey', cause: 'The first byte of a compressed public key is 02 or 03.' },
+    });
+    await create('wrong-secret-key', {
+      key: 'key3', options: { verificationMethod: keys.key1.verificationMethod },
+      purpose: 'key3 makes the signature, but the verification method names key1.',
+      reject: { failure: 'bip340', cause: 'The public key is not the key of the signer.' },
+    });
+    const other = suite === JCS ? RDFC : JCS;
+    await derive('cryptosuite-changed', {
+      from: 'even-key', change: `proof.cryptosuite is ${other}.`,
+      edit: d => { d.proof.cryptosuite = other; },
+      purpose: 'The proof names the other cryptosuite after signing.',
+      reject: { failure: 'bip340', cause: 'The proof configuration and the canonical forms are not the signed ones.' },
+    });
+    await derive('signature-changed', {
+      from: 'even-key', change: 'The last bit of the signature is inverted.',
+      edit: editSignature(sig => multibaseEncode(Uint8Array.of(...sig.slice(0, 63), sig[63] ^ 1))),
+      purpose: 'One bit of the signature changes.',
+      reject: { failure: 'bip340', cause: 'The signature is not a signature of the message.' },
+    });
+    await derive('signature-63-bytes', {
+      from: 'even-key', change: 'proofValue encodes only the first 63 bytes of the signature.',
+      edit: editSignature(sig => multibaseEncode(sig.slice(0, 63))),
+      purpose: 'The signature is one byte too short.',
+      reject: { failure: 'bip340', cause: 'A BIP340 signature has 64 bytes.' },
+    });
+    await derive('signature-65-bytes', {
+      from: 'even-key', change: 'proofValue encodes the signature and an extra byte 00.',
+      edit: editSignature(sig => multibaseEncode(concat(sig, Uint8Array.of(0)))),
+      purpose: 'The signature is one byte too long.',
+      reject: { failure: 'bip340', cause: 'A BIP340 signature has 64 bytes.' },
+    });
+    await derive('proof-value-base64url', {
+      from: 'even-key', change: 'proofValue is the base64url Multibase encoding (header u) of the same signature.',
+      edit: editSignature(sig => 'u' + base64urlnopad.encode(sig)),
+      purpose: 'proofValue has the wrong Multibase encoding.',
+      reject: { failure: 'decode', cause: 'proofValue must use base58-btc, with the header z.' },
     });
   }
 

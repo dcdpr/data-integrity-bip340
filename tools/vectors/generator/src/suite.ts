@@ -97,7 +97,7 @@ function verificationFunction(hashData: Bytes, proofBytes: Bytes, publicKeyBytes
 
 // ------------------------------------------------------------------ VC Data Integrity 1.1: common functions
 
-async function canonical(value: Json, canonScheme: string, documentLoader: DocumentLoader): Promise<string> {
+export async function canonical(value: Json, canonScheme: string, documentLoader: DocumentLoader): Promise<string> {
   if(canonScheme === 'rdfc') {
     return await jsonld.canonize(clone(value), { algorithm: 'RDFC-1.0', format: 'application/n-quads', documentLoader, safe: true });
   }
