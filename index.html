@@ -93,6 +93,13 @@
             publisher: "Internet Research Task Force",
             date: "2024-06-28",
             href: "https://datatracker.ietf.org/doc/rfc9591/"
+          },
+          BIP341: {
+            authors: ["Pieter Wuille", "Jonas Nick", "Anthony Towns"],
+            title: "Taproot: SegWit version 1 spending rules",
+            publisher: "Bitcoin Improvement Proposal",
+            date: "2020-01-19",
+            href: "https://github.com/bitcoin/bips/blob/2885f13d3f37890e328683166dbcbc60b488d13a/bip-0341.mediawiki"
           }
         },
         xref: ["INFRA", "VC-DATA-MODEL-2.0", "VC-DATA-INTEGRITY"],
@@ -743,7 +750,8 @@ software.
 The cryptosuites in this specification sign and verify with the Schnorr
 signature scheme for the secp256k1 curve that [[BIP340]] specifies. [[BIP340]]
 gives the security properties of the scheme, and the conditions under which a
-signer keeps the secret key safe. This section summarizes those properties.
+signer keeps the secret key safe. This section summarizes those properties,
+and indicates what an implementation needs to do to achieve them.
         </p>
         <section>
           <h4>Signature Security Properties</h4>
@@ -789,6 +797,46 @@ data (Section [[[#signature-function]]]). [[BIP340]] notes that with such a
 pre-hash, an attacker that can find collisions in the pre-hash function can
 forge signatures under chosen message attacks. The security of a proof thus
 also depends on the collision resistance of SHA-256.
+          </p>
+        </section>
+        <section>
+          <h4>Achieving BIP340 Security Properties</h4>
+          <p>
+The properties above are those of the algorithms as [[BIP340]] specifies them.
+On the verification side, an implementation achieves them when it does each
+check of the BIP340 Verify algorithm: the public key is the X coordinate of a
+point on the curve, the two parts of the signature are in range, and the
+computed point `R` is not the point at infinity, has an even Y coordinate, and
+has the X coordinate that the signature gives. [[BIP340]] provides test
+vectors, and some of them are signatures that a verifier has to reject.
+Implementers are recommended to test the library that they use against these
+test vectors. [[BIP340]] also provides a reference implementation. It is not
+constant time, and [[BIP340]] states that it is not for use in production
+environments.
+          </p>
+          <p>
+In the terms of [[BIP340]], the checks on the inputs are these. The function
+`lift_x` fails if the integer value of the public key is not less than the
+field size `p`, or if no point on the curve has that X coordinate. The
+integer `r`, which the first 32 bytes of the signature give, has to be less
+than `p`. The integer `s`, which the last 32 bytes of the signature give, has
+to be less than the curve order `n`. A verifier that omits one of these
+checks does not do the BIP340 Verify algorithm as [[BIP340]] specifies it at
+the byte level (Section [[[#signature-security-properties]]]). In the test
+vectors of [[BIP340]], vectors 5 to 14 are cases that a verifier has to
+reject. Vectors 5 and 14 have a public key for which `lift_x` fails, vector
+12 has `r` equal to `p`, and vector 13 has `s` equal to `n`.
+          </p>
+          <p>
+The signature input of the BIP340 Verify algorithm is an array of exactly
+64 bytes. A `proofValue` that decodes to a different number of bytes is not a
+[[BIP340]] signature (Section [[[#dataintegrityproof]]]). The BIP340 Verify
+algorithm takes no such value, and a verifier does not accept the proof. A
+verifier does not remove bytes from a longer value to get 64 bytes. Other specifications define 65-byte signatures for secp256k1.
+[[BIP341]] permits a Taproot signature of 65 bytes: a 64-byte [[BIP340]]
+signature followed by one hash type byte. The signatures of the
+FROST(secp256k1, SHA-256) ciphersuite of [[RFC9591]] also have 65 bytes
+(Section [[[#supporting-multi-signature-protocols]]]).
           </p>
         </section>
 
@@ -1212,7 +1260,7 @@ Internet-Draft.
         </li>
         <li>
 The Security Considerations section gives the security properties of
-[[BIP340]] signatures
+[[BIP340]] signatures, and what an implementation needs to do to achieve them
 (Section [[[#security-considerations]]]). Version 0.1.0 had only the heading
 of that subsection.
         </li>
