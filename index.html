@@ -1785,6 +1785,67 @@ identifier also need to be unique. A later change of the key does not remove a
 link that another party has already found.
       </p>
     </section>
+    <section class="informative" id="proof-members">
+      <h3>Information in the Members of a Proof</h3>
+      <p>
+Anyone who receives a secured document can read its proof members. The
+signature covers the canonical proof configuration, which excludes `proofValue`.
+Removing a member invalidates the signature if it changes that canonical form.
+For example, if JSON-LD processing drops an undefined term, it contributes
+nothing to the RDF dataset signed by `bip340-rdfc-2025`. Data Integrity
+requires an error in that case (Section [[[#protected-data-rdfc]]]). The
+<a data-cite="VC-DATA-INTEGRITY#proofs">Proofs</a> section of
+[[VC-DATA-INTEGRITY]] defines the following members:
+      </p>
+      <dl>
+        <dt>`verificationMethod`</dt>
+        <dd>
+The URL identifies the signer's verification method. A recipient can link
+proofs that use the same URL.
+        </dd>
+        <dt>`created` and `expires`</dt>
+        <dd>
+`created` gives the time the signer says it made the proof; `expires` gives
+its stated expiration time. A recipient can compare these times with other
+records, such as the timestamp of a block containing a Bitcoin transaction
+or the publication time of a message.
+        </dd>
+        <dt>`domain` and `challenge`</dt>
+        <dd>
+`domain` names one or more intended security domains. A recipient who
+recognizes a `challenge` can link the proof to a particular exchange.
+Neither value necessarily identifies who received the document.
+        </dd>
+        <dt>`previousProof`</dt>
+        <dd>
+`previousProof` identifies one or more earlier proofs, not their signers.
+As the <a data-cite="VC-DATA-INTEGRITY#previous-proofs">Previous Proofs</a>
+section of [[VC-DATA-INTEGRITY]] explains, the chain reveals information about
+each earlier signer: at minimum, the next signer sees the verification method
+of the preceding proof.
+        </dd>
+        <dt>`nonce`</dt>
+        <dd>
+[[VC-DATA-INTEGRITY]] describes using a fresh `nonce` to reduce linkability
+from deterministic signatures. In these cryptosuites, fresh auxiliary random
+data `a` can already change the signature (Section [[[#signature-function]]]).
+Reusing a `nonce` gives recipients another value by which to link proofs.
+        </dd>
+      </dl>
+      <p>
+[[VC-DATA-INTEGRITY]] does not require these members in every proof, but both
+cryptosuites use `verificationMethod` to find the public key. Signers are
+advised to include only the optional members the verifier needs. A verifier
+can check `domain` against its own security domain and accept an expected
+`challenge` only once (Section [[[#replay]]]). Without `expires`, the proof
+states no expiration time (Section [[[#proof-times]]]).
+      </p>
+      <p>
+A recipient can pass the secured document on as evidence. Anyone with the
+document and the public key can check the signature without the signer, even
+if the proof was intended for a different domain or exchange.
+      </p>
+    </section>
     </section>
 
      <section class="appendix informative">
@@ -2183,8 +2244,8 @@ signers, key management, and the tests of an implementation.
         </li>
         <li>
 The Privacy Considerations section has new informative text about the
-correlation through a public key, and the limits of selective disclosure and of
-unlinkable disclosure.
+correlation through a public key, the limits of selective disclosure and of
+unlinkable disclosure, and the information in the members of a proof.
         </li>
         <li>
 Various editorial corrections to the examples, the cross-references, and the
