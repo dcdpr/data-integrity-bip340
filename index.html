@@ -1297,10 +1297,12 @@ them with the time of interest.
           <p>
 The signer selects the two values, and a proof has no evidence for them. The
 <a data-cite="cid#revocation-semantics">Revocation Semantics</a> section of
-[[CID]] states that a party that finds the secret key of a revoked
-verification method can make a proof with a date in the past, unless the
-verifier can know the state of the controlled identifier document at the
-time when the proof was made. A verifier
+[[CID]] describes a party that finds the secret key of a revoked
+verification method and makes a proof with a date in the past. The records of
+the earlier states of the controlled identifier document do not prevent this.
+They help a verifier to assess a proof only if the verifier also has a
+reliable way to determine the time when the proof was made, or the version of
+the document at that time. A verifier
 therefore does not use `created` alone to accept a proof of a verification
 method that is revoked or expired.
           </p>
@@ -1308,14 +1310,16 @@ method that is revoked or expired.
         <section id="replay">
           <h4>Replay</h4>
           <p>
-A proof is not bound to one recipient or to one use, unless it has the
-members `domain` and `challenge`. Each party that has a secured document can
+A valid signature does not show that a secured document is presented for the
+first time, or to the intended recipient. Each party that has a secured document can
 present it again. The <a data-cite="VC-DATA-INTEGRITY#proofs">Proofs</a>
 section of [[VC-DATA-INTEGRITY]] defines `domain` as one or more security
-domains in which the proof is meant to be used. It defines `challenge` as a value that
+domains in which the proof is meant to be used. A security domain is not
+necessarily one recipient. The section defines `challenge` as a value that
 is used once for a domain and a window of time, to mitigate replay attacks.
 The two members are in the proof configuration, and the signature protects
-them.
+them. The signature does not limit a `challenge` to one use: the verifier
+makes sure of that.
           </p>
           <p>
 The <a data-cite="VC-DATA-INTEGRITY#verify-proof">Verify Proof</a> algorithm
