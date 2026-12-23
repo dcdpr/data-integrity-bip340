@@ -1846,6 +1846,52 @@ document and the public key can check the signature without the signer, even
 if the proof was intended for a different domain or exchange.
       </p>
     </section>
+    <section class="informative" id="verification-network-requests">
+      <h3>Network Requests During Verification</h3>
+      <p>
+Verifying a proof need not involve a network request. If a verifier does fetch
+an HTTP URL, the server can record the time and the source IP address it sees.
+As the <a data-cite="VC-DATA-INTEGRITY#fingerprinting-network-requests">Fingerprinting
+Network Requests</a> section of [[VC-DATA-INTEGRITY]] explains, a document
+creator who sees a request for a URL unique to that document can infer
+interest in it. The request alone does not establish who verified the proof
+or whether verification succeeded.
+      </p>
+      <ul>
+        <li>
+`bip340-rdfc-2025` uses JSON-LD contexts to convert the document and proof
+configuration to RDF before canonicalization. A verifier can load a required
+remote context from a local copy instead of fetching it. If the verifier uses
+only local copies and one is missing, it cannot complete verification.
+        </li>
+        <li>
+`bip340-jcs-2025` canonicalizes JSON values without retrieving JSON-LD
+contexts. An application that also processes the document as JSON-LD might
+still fetch a context.
+        </li>
+      </ul>
+      <p>
+Both cryptosuites need the public key of the verification method (Section
+[[[#verification-function]]]). A verifier might fetch a controlled identifier
+document to obtain the key. Some methods need no such request: for example,
+`did:key` [[DID-KEY]] encodes the public key in the identifier.
+      </p>
+      <p>
+The <a data-cite="VC-DATA-INTEGRITY#network-requests">Network Requests</a>
+section of [[VC-DATA-INTEGRITY]] urges implementers to cache contexts and
+verification methods permanently or aggressively where possible. A cached
+copy of a controlled identifier document does not show a key rotation or
+revocation that happened after the copy was stored.
+      </p>
+      <p>
+For requests that cannot be avoided, [[VC-DATA-INTEGRITY]] encourages
+techniques such as <a href="https://www.rfc-editor.org/rfc/rfc9458.html#section-2">Oblivious
+HTTP</a>. With separate, non-colluding relay and gateway operators, the relay
+sees the client's IP address but not the requested URL. The gateway sees the
+URL and the relay's IP address, not a connection from the client. The URL can
+still identify the document.
+      </p>
+    </section>
     </section>
 
      <section class="appendix informative">
@@ -2245,7 +2291,8 @@ signers, key management, and the tests of an implementation.
         <li>
 The Privacy Considerations section has new informative text about the
 correlation through a public key, the limits of selective disclosure and of
-unlinkable disclosure, and the information in the members of a proof.
+unlinkable disclosure, the information in the members of a proof, and network
+requests during verification.
         </li>
         <li>
 Various editorial corrections to the examples, the cross-references, and the
