@@ -738,7 +738,59 @@ software.
       </p>
 
       <section class="informative">
-        <h3>TODO: Security Properties of BIP340 Schnorr Signature Implementations</h3>
+        <h3>Security Properties of BIP340 Schnorr Signature Implementations</h3>
+        <p>
+The cryptosuites in this specification sign and verify with the Schnorr
+signature scheme for the secp256k1 curve that [[BIP340]] specifies. [[BIP340]]
+gives the security properties of the scheme, and the conditions under which a
+signer keeps the secret key safe. This section summarizes those properties.
+        </p>
+        <section>
+          <h4>Signature Security Properties</h4>
+          <p>
+<strong>SUF-CMA</strong> (<em>strong unforgeability under chosen message
+attacks</em>): [[BIP340]] states that its signatures have this property. An
+adversary that does not know the secret key, and that has valid signatures for
+messages of its choice, cannot make a further valid signature. This includes a
+different signature for a message that the signer already signed. [[BIP340]]
+cites two proofs of this property. One is in the random oracle model, and it
+assumes that the elliptic curve discrete logarithm problem is hard. The other
+is in the generic group model, and it assumes variants of preimage resistance
+and second preimage resistance of the hash function.
+          </p>
+          <p>
+<strong>Non-malleability</strong>: A party without the secret key cannot alter
+a valid signature into another signature that is valid for the same public key
+and the same message. [[BIP340]] states that this follows from the SUF-CMA
+property.
+          </p>
+          <p>
+The scheme is not a <em>unique</em> signature scheme. The signer can make more
+than one valid signature for one message, because the signature depends on a
+nonce that the signer selects. Thus a signer can make two proofs for the same
+document and the same proof options that have different `proofValue` values.
+          </p>
+          <p>
+[[BIP340]] specifies the verification algorithm completely at the byte level.
+Its aim is that no one can construct a signature that is valid for some
+verifiers and not valid for others.
+          </p>
+          <p>
+The 32-byte public key is an input of the challenge hash of the signature
+(<em>key prefixing</em>). [[BIP340]] states that this protects against
+related-key attacks, in which a third party converts a signature for one
+public key into a signature for the same message and a public key that
+differs by a known additive tweak.
+          </p>
+          <p>
+The cryptosuites do not give the document to the BIP340 algorithms. They give
+the 32-byte message `m`, which is the SHA-256 hash [[RFC6234]] of the hash
+data (Section [[[#signature-function]]]). [[BIP340]] notes that with such a
+pre-hash, an attacker that can find collisions in the pre-hash function can
+forge signatures under chosen message attacks. The security of a proof thus
+also depends on the collision resistance of SHA-256.
+          </p>
+        </section>
 
     </section>
   </section>
@@ -1157,6 +1209,12 @@ says that [[RFC9591]] signatures verify under BIP340.
 The references to BIP340, BIP327, and the multicodec table name a fixed
 revision of each document. The Multibase reference names revision 08 of the
 Internet-Draft.
+        </li>
+        <li>
+The Security Considerations section gives the security properties of
+[[BIP340]] signatures
+(Section [[[#security-considerations]]]). Version 0.1.0 had only the heading
+of that subsection.
         </li>
         <li>
 Various editorial corrections to the examples, the cross-references, and the
