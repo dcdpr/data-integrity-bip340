@@ -1187,11 +1187,15 @@ document, and the proof still verifies.
         <section id="protected-data-jcs">
           <h4>JSON Values: bip340-jcs-2025</h4>
           <p>
-The `bip340-jcs-2025` cryptosuite signs the canonical JSON text of the
-document [[RFC8785]]. It protects the JSON values: the names of the members,
+The `bip340-jcs-2025` cryptosuite makes the canonical JSON text [[RFC8785]] of
+the document and of the proof configuration. It hashes the two results, and
+signs the 32-byte message `m` that it computes from the two hashes
+(Section [[[#bip340-cryptosuites]]]).
+It protects the JSON values: the names of the members,
 the strings, the numbers, the literals, and the order of the items of each
-array. It does not protect the white space, or the order of the members of
-an object.
+array. It does not protect the white space between the JSON tokens, or the
+order of the members of an object. White space in a string is a part of the
+value, and the proof protects it.
           </p>
           <p>
 It does not protect the meaning that a JSON-LD context gives to the names of
@@ -1228,9 +1232,12 @@ implementations report only the last member, and others report an error.
 outside the range [-(2<sup>53</sup>)+1, 2<sup>53</sup>-1] as an exact value.
 If the software of the verifier and the software of the application parse
 such data in different ways, the application can act on values that the
-proof does not protect. [[RFC8785]] requires an application to check that
-received data conform to I-JSON, and to verify the signature, before it acts
-on the data. It recommends JSON strings for numbers that need more precision.
+proof does not protect. Before an application acts on received data,
+[[RFC8785]] requires it to check that the data conform to I-JSON, to check the
+data against the conventions of the ecosystem that uses them, and to verify
+the signature. It requires the application to abort the operation if one of
+these steps fails.
+It recommends JSON strings for numbers that need more precision.
           </p>
         </section>
       </section>
