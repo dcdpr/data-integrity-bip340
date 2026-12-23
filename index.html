@@ -838,6 +838,47 @@ signature followed by one hash type byte. The signatures of the
 FROST(secp256k1, SHA-256) ciphersuite of [[RFC9591]] also have 65 bytes
 (Section [[[#supporting-multi-signature-protocols]]]).
           </p>
+          <p>
+On the signing side, the safety of the secret key depends on the nonce. In the
+BIP340 Sign algorithm, the signer derives the nonce from the secret key, the
+public key, the message, and the auxiliary random data `a`
+(Section [[[#signature-function]]]). [[BIP340]] recommends fresh random data
+for `a` at each signature, whenever it is available. A value that does not
+repeat increases the protection against fault injection attacks. Random data
+that an attacker cannot predict also increases the protection against other
+side-channel attacks. If no random data is available, [[BIP340]] permits a
+counter that does not repeat, or an array of 32 zero bytes. [[BIP340]] states
+that the security properties, apart from the protection against side-channel
+attacks, do not depend on the quality of this random data.
+          </p>
+          <p>
+Other methods to make the nonce also produce signatures that verify, and a
+signing library or a signing device can use one of them. [[BIP340]] states for
+each method that the nonce has to be a fresh, uniformly random value that an
+attacker cannot predict, not even in part. A nonce that is made without random
+data is safe only if the same inputs are not used in another context. [[BIP340]]
+gives an example: if a signer computes the nonce as [[RFC6979]] specifies, and
+uses the same secret key for deterministic ECDSA with [[RFC6979]], the
+signatures can leak the secret key. [[BIP340]] states that the most reliable
+way to prevent this is to use a secret key with one signing scheme only.
+          </p>
+          <p>
+The BIP340 Sign algorithm verifies the new signature before it returns the
+signature. [[BIP340]] recommends this step. A computation error,
+random or provoked by an attacker, can produce an invalid signature that leaks
+information about the secret key. Some signing interfaces take the public key
+from the caller and do not compute it from the secret key. [[BIP340]] states
+that a signer with such an interface, and without the verification step, has
+to make sure that the public key is correct and does not come from an
+untrusted source.
+          </p>
+          <p>
+[[BIP340]] states that multisignature signing schemes are in general not
+secure with the nonce generation of the BIP340 Sign algorithm, or with another
+deterministic method. The signers of a multi-party protocol
+(Section [[[#supporting-multi-signature-protocols]]]) use the nonce generation
+that the protocol specifies.
+          </p>
         </section>
 
     </section>
