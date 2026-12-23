@@ -1132,7 +1132,7 @@ Neither protects a resource that a URL in the document identifies. The
 <a data-cite="VC-DATA-INTEGRITY#resource-integrity">Resource Integrity</a>
 section of [[VC-DATA-INTEGRITY]] defines the `digestMultibase` member for
 that purpose. Neither protects the verification method that the verifier
-retrieves.
+retrieves (Section [[[#verification-context]]]).
         </p>
         <p>
 For both cryptosuites, the
@@ -1231,6 +1231,47 @@ such data in different ways, the application can act on values that the
 proof does not protect. [[RFC8785]] requires an application to check that
 received data conform to I-JSON, and to verify the signature, before it acts
 on the data. It recommends JSON strings for numbers that need more precision.
+          </p>
+        </section>
+      </section>
+
+      <section class="informative" id="verification-context">
+        <h3>Verification Context</h3>
+        <p>
+A successful result of the verification function shows one thing: the
+signature is valid for the message `m`, which is made from the protected data
+(Section [[[#protected-data]]]), and for the public key that the verifier
+used. It does not show that one party held the complete secret key, and it
+does not show which parties signed (Section [[[#multi-party-signatures]]]).
+A verifier needs more checks before it relies on the document. The
+verification function does not do the checks in this section.
+        </p>
+        <section id="verification-method-checks">
+          <h4>Verification Method</h4>
+          <p>
+The proof protects the URL in `verificationMethod`. It does not protect the
+verification method that the verifier gets with that URL. The
+<a data-cite="cid#retrieve-verification-method">Retrieve Verification
+Method</a> algorithm of [[CID]] checks that the controlled identifier
+document and the verification method refer to each other, and that the
+verification method has the verification relationship that the verifier
+expects. [[CID]] states that, without these checks, an attacker can poison
+a cache with a claim of control of the verification method of a victim. The
+<a data-cite="VC-DATA-INTEGRITY#verification-relationship-validation">
+Verification Relationship Validation</a> and
+<a data-cite="VC-DATA-INTEGRITY#proof-purpose-validation">Proof Purpose
+Validation</a> sections of [[VC-DATA-INTEGRITY]] give the reasons for the
+checks of the relationship and of the `proofPurpose` value. The
+<a data-cite="VC-DATA-INTEGRITY#verify-proof">Verify Proof</a> algorithm of
+[[VC-DATA-INTEGRITY]] compares `proofPurpose` only if the caller gives the
+expected value.
+          </p>
+          <p>
+The <a data-cite="cid#verification-methods">Verification Methods</a> section
+of [[CID]] defines the optional members `expires` and `revoked` of a
+verification method. It expects a system not to verify a proof with the
+verification method at or after these times. The verification function does
+not read these members.
           </p>
         </section>
       </section>
@@ -1741,7 +1782,7 @@ The Security Considerations section gives the security properties of
 (Section [[[#security-considerations]]]). Version 0.1.0 had only the heading
 of that subsection. The section also has new informative subsections: the
 key encoding, key reuse and key derivation, the data that a proof protects,
-and multiple proofs and multiple signers.
+the verification context, and multiple proofs and multiple signers.
         </li>
         <li>
 Various editorial corrections to the examples, the cross-references, and the
