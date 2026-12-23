@@ -1051,7 +1051,10 @@ a nonce that is made as [[RFC6979]] specifies.
 [[BIP340]] states that key generation algorithms for ECDSA, for example
 [[BIP32]] and the schemes that build on it, remain usable. The secret key is
 used directly, and the first byte of the 33-byte compressed public key is
-dropped to get the 32-byte public key.
+dropped to get the 32-byte public key. In this specification, the
+verification function does this step (Section [[[#verification-function]]]).
+The Multikey of a verification method keeps the 33-byte key
+(Section [[[#multikey]]]).
           </p>
           <p>
 A [[BIP32]] child key that is not hardened is the parent key plus a tweak,
@@ -1088,8 +1091,9 @@ different [[BIP340]] public keys.
 [[BIP341]] recommends a tweak also for an output key that needs no script
 path, and gives the reason: if the output key is an aggregate of keys, a
 malicious party can add a script path that the other parties do not notice.
-That reason concerns the script path of a Taproot output. A proof of this
-specification is verified only with the BIP340 Verify algorithm. [[BIP340]]
+That reason concerns the script path of a Taproot output. The cryptosuites
+check the signature of a proof with the BIP340 Verify algorithm, and do not
+evaluate a Taproot script path. [[BIP340]]
 states that key prefixing protects against related-key attacks for keys that
 differ by an additive tweak, and names Taproot and the unhardened derivation
 of [[BIP32]] as methods that use such tweaks.
