@@ -1145,8 +1145,11 @@ returns.
         <section id="protected-data-rdfc">
           <h4>RDF Datasets: bip340-rdfc-2025</h4>
           <p>
-The `bip340-rdfc-2025` cryptosuite signs the canonical N-Quads of the RDF
-dataset that the JSON-LD document represents. It protects that dataset, and
+The `bip340-rdfc-2025` cryptosuite converts the JSON-LD document and the proof
+configuration to RDF datasets, and makes the canonical N-Quads of each. It
+hashes the two results, and signs the 32-byte message `m` that it computes
+from the two hashes (Section [[[#bip340-cryptosuites]]]). It protects the two
+datasets, and
 not the JSON text. The <a data-cite="VC-DATA-INTEGRITY#protected-information">
 Protected Information</a> section of [[VC-DATA-INTEGRITY]] states that such a
 signature stays valid when the data are expressed in a different syntax. The
@@ -1154,7 +1157,8 @@ signature stays valid when the data are expressed in a different syntax. The
 section gives an example: an application can compact a secured document
 again and omit context values that were used when the document was secured,
 and the result is valid if the proof still verifies. Thus a party can change the names of the members of the JSON-LD
-document, and the proof can still verify.
+document, and the proof still verifies if the canonical N-Quads of the
+document and of the proof configuration do not change.
           </p>
           <p>
 The dataset depends on the JSON-LD contexts of the document. [[JSON-LD11]]
@@ -1179,9 +1183,11 @@ the dataset, and the proof does not protect them. The
 <a data-cite="VC-DATA-INTEGRITY#securing-data-losslessly">Securing Data
 Losslessly</a> section of [[VC-DATA-INTEGRITY]] requires an implementation to
 raise an error when a JSON-LD processor drops data, and to set the base URL
-to null. If an implementation of `bip340-rdfc-2025` does not do this, an
+to null. This applies to the proof configuration as well as to the document,
+because the cryptosuite converts both to RDF datasets.
+If an implementation of `bip340-rdfc-2025` does not do this, an
 attacker can add members that the proof does not protect to a secured
-document, and the proof still verifies.
+document or to its proof, and the proof still verifies.
           </p>
         </section>
       </section>
