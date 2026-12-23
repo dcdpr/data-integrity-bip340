@@ -855,8 +855,8 @@ attacks, do not depend on the quality of this random data.
 Other methods to make the nonce also produce signatures that verify, and a
 signing library or a signing device can use one of them. [[BIP340]] states for
 each method that the nonce has to be a fresh, uniformly random value that an
-attacker cannot predict, not even in part. For a nonce that is made without
-random data, the same inputs cannot be used in another context. [[BIP340]]
+attacker cannot predict, not even in part. A nonce that is made without random
+data is safe only if the same inputs are not used in another context. [[BIP340]]
 gives an example: if a signer computes the nonce as [[RFC6979]] specifies, and
 uses the same secret key for deterministic ECDSA with [[RFC6979]], the
 signatures can leak the secret key. [[BIP340]] states that the most reliable
