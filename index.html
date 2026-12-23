@@ -1148,11 +1148,11 @@ group of signers makes with MuSig2 [[BIP327]] or with FROST [[BIP445]]. For a
 verifier, such a proof is not different from the proof of one signer.
 [[BIP340]] states this for multisignatures such as those of MuSig2, and
 [[BIP445]] states that a FROST signature is indistinguishable from the
-signature of a single signer. Thus a proof does not show how many parties
-signed, or which parties signed. A verifier can learn about the signers only from
-the way in which the public key of the verification method was made. For a
-FROST key, this gives the threshold and the participants, and not the
-participants that made a signature. For MuSig2, a verifier that has the
+signature of a single signer. Thus the signature alone does not show how many
+parties signed, or which parties signed. Information about how the public key
+of the verification method was made can tell a verifier more. For a
+FROST key, this information gives the threshold and the participants, and not
+the participants that made a signature. For MuSig2, a verifier that has the
 individual public keys in the order that the signers used can compute the
 aggregate public key with the `KeyAgg` algorithm of [[BIP327]]. If the
 signers used tweaks, the verifier also needs each tweak and its mode (plain
@@ -1167,8 +1167,9 @@ all the individual public keys.
 For the signers, the rules of the protocol replace the rules of the BIP340
 Sign algorithm (Section [[[#achieving-bip340-security-properties]]]).
 [[BIP327]] states that a signer is not to make two partial signatures with
-the same secret nonce, because the two partial signatures give the secret
-key. [[BIP445]] states that the reuse of a secret nonce can give the secret
+the same secret nonce, because it is then possible to extract the secret key
+from the two partial signatures.
+[[BIP445]] states that the reuse of a secret nonce can give the secret
 share. [[BIP327]] notes that the signers have to handle the signing state
 securely.
           </p>
