@@ -1235,6 +1235,99 @@ on the data. It recommends JSON strings for numbers that need more precision.
         </section>
       </section>
 
+      <section class="informative" id="resource-starvation">
+        <h3>Resource Starvation</h3>
+        <p>
+The <a data-cite="VC-DATA-INTEGRITY#cryptographic-suites">Cryptographic
+Suites</a> section of [[VC-DATA-INTEGRITY]] requires a cryptographic suite
+specification to detail each known resource starvation attack on its
+algorithms, and to provide testable mitigations. In such an attack, a
+secured document makes the verifier use a large quantity of processing time,
+memory, or network resources. The attacks in this section need no valid
+signature. Thus the attacker needs no key.
+        </p>
+        <p>
+The signature step has inputs of a fixed size: a 32-byte public key, the
+32-byte message `m`, and a 64-byte signature. [[BIP340]] notes that the
+scheme does more hashing for a large message, and recommends that an
+application with large messages hashes them first. The cryptosuites always
+give the 32-byte hash `m` to [[BIP340]]
+(Section [[[#bip340-cryptosuites]]]).
+        </p>
+        <dl>
+          <dt>Dataset poisoning (`bip340-rdfc-2025`)</dt>
+          <dd>
+The <a data-cite="RDF-CANON#dataset-poisoning">Dataset Poisoning</a> section
+of [[RDF-CANON]] states that an attacker can construct a dataset that takes a
+large quantity of computing time to canonicalize. The mitigation is a
+canonicalizer that aborts for such input by default. [[RDF-CANON]] requires
+an implementation to raise an exception and to terminate early, and suggests
+a timeout, and a limit on the number of iterations of the steps of the
+algorithm. A test is available. The test `test074c` of the
+<a href="https://w3c.github.io/rdf-canon/tests/">RDF Dataset Canonicalization
+test suite</a> is a negative evaluation test with a poison dataset: it passes
+only if the implementation gives an error.
+          </dd>
+          <dt>Expansion of JSON-LD (`bip340-rdfc-2025`)</dt>
+          <dd>
+[[JSON-LD11]] notes that a JSON-LD document can expand considerably when it
+is processed, and that in the worst case the result uses all the resources of
+the recipient. It also notes that a processor typically follows the links to
+remote contexts automatically. The mitigations are a limit on the size of the
+secured document that the verifier accepts, and contexts that the verifier
+holds locally. The <a data-cite="VC-DATA-INTEGRITY#contexts-and-vocabularies">
+Contexts and Vocabularies</a> section of [[VC-DATA-INTEGRITY]] recommends
+that an implementation caches the context files permanently in production. A
+test of the local contexts is the verification of the test vectors of this
+specification (Section [[[#test-vectors]]]) with no access to the network.
+This test does not show that the verifier has a limit on the size.
+          </dd>
+          <dt>Large or deeply nested JSON (both cryptosuites)</dt>
+          <dd>
+The verifier parses the secured document as JSON for both cryptosuites, and
+serializes it again for `bip340-jcs-2025`. [[RFC8785]] states that sanity
+checks on the input data are crucial. [[RFC8259]] permits an implementation
+to set limits on the size of a text, on the depth of nesting, on the range
+and precision of numbers, and on the length of strings. The mitigation is a
+verifier that sets such limits, and that rejects a document that exceeds
+them before it canonicalizes the document. A test is a document that exceeds
+a limit.
+          </dd>
+          <dt>Many proofs (both cryptosuites)</dt>
+          <dd>
+The <a data-cite="VC-DATA-INTEGRITY#verify-proof-sets-and-chains">Verify
+Proof Sets and Chains</a> algorithm of [[VC-DATA-INTEGRITY]] verifies each
+proof in the `proof` list of a secured document. A party can add proofs to
+the list with no change to the proofs that are already there. The
+mitigations are a limit on the number of proofs that the verifier accepts,
+and the verification of only the proofs that the application needs.
+[[VC-DATA-INTEGRITY]] permits a verifier to verify a subset of the proofs.
+A proof of the subset that has a `previousProof` member is verified only if
+the proofs that the member names are also verified
+(Section [[[#proof-sets-and-proof-chains]]]).
+          </dd>
+          <dt>Retrieval of the verification method (both cryptosuites)</dt>
+          <dd>
+The verifier gets the public key from the URL in `verificationMethod`. This
+can need a network request, and the attacker selects the URL. The
+<a data-cite="VC-DATA-INTEGRITY#network-requests">Network Requests</a>
+section of [[VC-DATA-INTEGRITY]] urges implementers to cache such
+information, and cautions them to use defensive measures against
+denial-of-service attacks when they fetch a resource from the network.
+          </dd>
+        </dl>
+        <p>
+A verifier can do the checks that cost little before the checks that cost
+much. The <a data-cite="VC-DATA-INTEGRITY#data-opacity">Data Opacity</a>
+section of [[VC-DATA-INTEGRITY]] names checks that a system can do before
+the signature check to reject bad requests: rate limits, expiration checks,
+and challenge checks. For the cryptosuites in this specification, a verifier
+can also check that `proofValue` has the base-58-btc header and decodes to
+64 bytes before it canonicalizes the document
+(Section [[[#dataintegrityproof]]]).
+        </p>
+      </section>
+
       <section class="informative" id="verification-context">
         <h3>Verification Context</h3>
         <p>
@@ -1843,7 +1936,8 @@ The Security Considerations section gives the security properties of
 (Section [[[#security-considerations]]]). Version 0.1.0 had only the heading
 of that subsection. The section also has new informative subsections: the
 key encoding, key reuse and key derivation, the data that a proof protects,
-the verification context, and multiple proofs and multiple signers.
+resource starvation, the verification context, and multiple proofs and
+multiple signers.
         </li>
         <li>
 Various editorial corrections to the examples, the cross-references, and the
