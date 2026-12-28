@@ -1604,8 +1604,10 @@ or show that the implementation is secure. When testing an implementation:
 Test rejection as well as acceptance. The proofs in Section
 [[[#test-vectors]]] are valid. Check that verification fails if a protected
 value in the document or proof changes after signing (Section
-[[[#protected-data]]]). Changing only whitespace between JSON tokens or
-reordering object members leaves the canonical data unchanged; these are
+[[[#protected-data]]]). Changing only whitespace between JSON tokens, the
+order of object members, how a number is written (`1` as `1.0`), or which
+characters of a string are escaped leaves the canonical data unchanged;
+these are
 not rejection tests. Also check that the verifier rejects a `proofValue`
 with the wrong Multibase header or a decoded length other than 64 bytes.
 The two entries in
