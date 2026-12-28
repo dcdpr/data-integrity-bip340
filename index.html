@@ -1142,6 +1142,14 @@ developers not to trust the information in a secured document unless the
 proof is verified, and to use the verified data that the software library
 returns.
         </p>
+        <p>
+The choice depends on what the application needs to protect. For an
+application that uses only JSON and does not rely on RDF semantics,
+`bip340-jcs-2025` is a good fit. For an application that uses JSON-LD and
+needs to protect the RDF dataset it represents, `bip340-rdfc-2025` is a
+good fit. See <a data-cite="VC-DATA-INTEGRITY#canonicalization-method-security">
+Canonicalization Method Security</a> in [[VC-DATA-INTEGRITY]].
+        </p>
         <section id="protected-data-rdfc">
           <h4>RDF Datasets: bip340-rdfc-2025</h4>
           <p>
@@ -1203,14 +1211,7 @@ value, and the proof protects it.
 It does not protect the meaning that a JSON-LD context gives to the names of
 the members. The cryptosuite protects the `@context` member as a JSON value,
 but the content of a context that a URL identifies is not a part of the
-signed data. The
-<a data-cite="VC-DATA-INTEGRITY#canonicalization-method-security">
-Canonicalization Method Security</a> section of [[VC-DATA-INTEGRITY]]
-describes a cryptosuite with the JSON Canonicalization Scheme as an
-attractive approach for an application that uses only JSON and does not
-depend on RDF semantics. For an application that uses JSON-LD and needs to
-secure the semantics of the document, it describes a cryptosuite with RDF
-Dataset Canonicalization as an attractive approach.
+signed data.
           </p>
           <p>
 The cryptosuite sets the |hoistContext| parameter to `true`
