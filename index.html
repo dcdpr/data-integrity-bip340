@@ -1193,8 +1193,10 @@ signs the 32-byte message `m` that it computes from the two hashes
 (Section [[[#bip340-cryptosuites]]]).
 It protects the JSON values: the names of the members,
 the strings, the numbers, the literals, and the order of the items of each
-array. It does not protect the white space between the JSON tokens, or the
-order of the members of an object. White space in a string is a part of the
+array. It does not protect the white space between the JSON tokens, the
+order of the members of an object, how a number is written, or which
+characters of a string are escaped: `1.0` and `1`, or `"\u0041"` and `"A"`,
+have the same canonical text. White space in a string is a part of the
 value, and the proof protects it.
           </p>
           <p>
