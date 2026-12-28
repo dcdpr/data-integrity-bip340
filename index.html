@@ -1150,10 +1150,12 @@ verifier, such a proof is not different from the proof of one signer.
 [[BIP445]] states that a FROST signature is indistinguishable from the
 signature of a single signer. Thus the signature alone does not show how many
 parties signed, or which parties signed. Information about how the public key
-of the verification method was made can tell a verifier more. For a
-FROST key, this information gives the threshold and the participants, and not
-the participants that made a signature. For MuSig2, a verifier that has the
-individual public keys in the order that the signers used can compute the
+of the verification method was made can tell a verifier more. For FROST,
+information about the key setup can tell a verifier which participants are
+eligible to sign and how many are required. The signature alone does not
+identify which participants signed a particular message.
+For MuSig2, a verifier that has the individual public keys in the order
+that the signers used can compute the
 aggregate public key with the `KeyAgg` algorithm of [[BIP327]]. If the
 signers used tweaks, the verifier also needs each tweak and its mode (plain
 or X-only), and applies the tweaks in the same order with the `ApplyTweak`
