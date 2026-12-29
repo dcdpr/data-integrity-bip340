@@ -69,8 +69,8 @@ export function retrievePublicKeyBytes(verificationMethod: Json): Bytes {
     throw new SuiteError('INVALID_VERIFICATION_METHOD', `verificationMethod ${verificationMethod}`);
   }
   const raw = multibaseDecode(match[1]);
-  if(raw.length !== 35 || !equalBytes(raw.slice(0, 2), PUBLIC_HEADER)) {
-    throw new SuiteError('INVALID_VERIFICATION_METHOD', 'the key is not a secp256k1 public Multikey');
+  if(raw.length !== 35 || !equalBytes(raw.slice(0, 2), PUBLIC_HEADER) || (raw[2] !== 0x02 && raw[2] !== 0x03)) {
+    throw new SuiteError('INVALID_VERIFICATION_METHOD', 'the key is not a compressed secp256k1 public Multikey');
   }
   return raw.slice(2);
 }
