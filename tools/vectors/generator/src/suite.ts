@@ -92,7 +92,23 @@ async function transformation(unsecuredDocument: Json, options: Json, cryptosuit
   return await canonical(unsecuredDocument, canonScheme, documentLoader);
 }
 
-const XSD_DATETIME = /^-?\d{4,}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/;
+/**
+ * The regular expression of XSD 1.1 Part 2, section 3.3.7.2 (`dateTime`). The time zone offset is optional.
+ * https://www.w3.org/TR/xmlschema11-2/#dateTime-lexical-mapping
+ */
+const XSD_DATETIME = /^-?([1-9]\d{3,}|0\d{3})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T(([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d+)?|24:00:00(\.0+)?)(Z|[+-]((0\d|1[0-3]):[0-5]\d|14:00))?$/;
+
+/**
+ * True for a valid XSD `dateTime`. The regular expression does not check that the day exists in the month.
+ * https://www.w3.org/TR/xmlschema11-2/#con-dateTime-day
+ */
+function isDateTime(value: Json): boolean {
+  const match = typeof value === 'string' ? XSD_DATETIME.exec(value) : null;
+  if(!match) return false;
+  const [year, month, day] = [Number(match[1].slice(-4)), Number(match[2]), Number(match[3])];
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  return day <= [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+}
 
 /**
  * Proof Configuration, steps 1 to 7. Step 4 sets the `@context` member of the proof configuration to the
@@ -104,7 +120,7 @@ async function proofConfiguration(options: Json, cryptosuite: string, canonSchem
   if(proofConfig.type !== 'DataIntegrityProof' || proofConfig.cryptosuite !== cryptosuite) {
     throw new SuiteError('INVALID_PROOF_CONFIGURATION', 'type or cryptosuite');
   }
-  if(proofConfig.created !== undefined && !(typeof proofConfig.created === 'string' && XSD_DATETIME.test(proofConfig.created))) {
+  if(proofConfig.created !== undefined && !isDateTime(proofConfig.created)) {
     throw new SuiteError('INVALID_PROOF_DATETIME', 'created');
   }
   if(unsecuredDocument['@context'] !== undefined) proofConfig['@context'] = clone(unsecuredDocument['@context']);
