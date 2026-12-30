@@ -1790,10 +1790,9 @@ link that another party has already found.
       <p>
 Anyone who receives a secured document can read its proof members. The
 signature covers the canonical proof configuration, which excludes `proofValue`.
-Removing a member invalidates the signature if it changes that canonical form.
-For example, if JSON-LD processing drops an undefined term, it contributes
-nothing to the RDF dataset signed by `bip340-rdfc-2025`. Data Integrity
-requires an error in that case (Section [[[#protected-data-rdfc]]]). The
+Removing a member such as `created` or `domain` changes that canonical form and
+invalidates the signature. A recipient can still pass the document on without
+that member, but the proof will no longer verify. The
 <a data-cite="VC-DATA-INTEGRITY#proofs">Proofs</a> section of
 [[VC-DATA-INTEGRITY]] defines the following members:
       </p>
