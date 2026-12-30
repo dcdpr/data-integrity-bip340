@@ -15,6 +15,7 @@ The generator implements the algorithms of `bip340-rdfc-2025` and `bip340-jcs-20
 | `src/jsonld.d.ts` | Types for the package `jsonld`, which has no type declarations |
 | `src/fileset.ts` | Vector files, reference readers, and byte-for-byte comparison |
 | `src/sets/common.ts` | Check type and proof constants shared by the vector sets |
+| `src/sets/v0.2.0.ts` | Builds `keys.json`, four unsigned documents and `manifest.json` in memory without reading `TestVectors/`. The `cases` array is empty. |
 | `src/sets/v0.1.0.ts` | Rebuilds the `v0.1.0` single proofs, proof set, and chain in memory |
 | `src/reproduce.ts` | Compares the rebuilt `v0.1.0` files with a directory or Git reference |
 
