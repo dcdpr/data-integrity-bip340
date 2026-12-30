@@ -2,11 +2,15 @@
  * The cryptosuites `bip340-rdfc-2025` and `bip340-jcs-2025`, step by step.
  *
  * Sources of the steps:
- *   - VC Data Integrity 1.1 (Working Draft of 2026-12-16), "Cryptosuite Common Algorithms": Create Proof,
- *     Verify Proof, Transformation, Hashing, Proof Configuration, Proof Serialization, Proof Verification;
- *   - this specification: Instantiate Cryptosuite, the section "BIP340 Cryptosuites" (the parameter values
- *     and the rule for a document with no `@context` member), the Signature Function, and the Verification
- *     Function.
+ *   - VC Data Integrity 1.1 (Working Draft of 2026-12-16): Create Proof, Verify Proof, and the common functions
+ *     https://www.w3.org/TR/2026/WD-vc-data-integrity-1.1-20261216/#create-proof
+ *     https://www.w3.org/TR/2026/WD-vc-data-integrity-1.1-20261216/#verify-proof-0
+ *     https://www.w3.org/TR/2026/WD-vc-data-integrity-1.1-20261216/#common-functions
+ *   - this specification: the parameter values, the rule for a document with no `@context` member, the
+ *     Signature Function, and the Verification Function
+ *     https://dcdpr.github.io/data-integrity-bip340/#bip340-cryptosuites
+ *     https://dcdpr.github.io/data-integrity-bip340/#signature-function
+ *     https://dcdpr.github.io/data-integrity-bip340/#verification-function
  *
  * The code uses primitives only: BIP340, SHA-256, base58, JCS (RFC 8785), and RDFC-1.0. It imports no
  * implementation of a cryptosuite, so its results are an independent check of such implementations.
@@ -162,13 +166,18 @@ const values = (context: Json): Json[] => Array.isArray(context) ? context : [co
 /**
  * Verify Proof, step 5.1: the `@context` member of the secured document starts with all values of the
  * `@context` member of the proof, in the same order. A value that is not an array counts as one value.
+ * https://www.w3.org/TR/2026/WD-vc-data-integrity-1.1-20261216/#verify-proof-0
  */
 function startsWithAllValues(securedDocument: Json, proofContext: Json): boolean {
   if(securedDocument['@context'] === undefined) return false;
   const want = values(proofContext);
   const have = values(securedDocument['@context']);
-  return want.length <= have.length && want.every((value, i) =>
-    value === have[i] || canonicalize(value) === canonicalize(have[i]));
+  return want.length <= have.length && want.every((value, i) => {
+    const other = have[i];
+    if(value === other) return true;
+    return value !== null && other !== null && typeof value === 'object' && typeof other === 'object' &&
+      canonicalize(value) === canonicalize(other);
+  });
 }
 
 /** Create Proof, steps 1 to 8. Returns the proof and the values of the run. */
@@ -194,34 +203,43 @@ export const CONTEXT_CHECK = 'the @context of the document does not start with t
 export type VerifyResult = { verified: boolean; verifiedDocument: Json | null; error?: string; trace: Partial<Trace> };
 
 /**
- * Verify Proof, steps 2 to 10, for one proof and its input document. For a proof of a set or chain, the
- * caller gives the input document of that proof (see `proof-sets.ts`). An error of a step gives `verified`
- * false. The input document has the `@context` member of the secured document, so step 5.1 reads it there.
+ * Verify Proof, steps 2 to 10, for one proof. For a set or chain, the caller supplies the input
+ * document for that proof, including the secured document's `@context` for step 5.1.
+ * https://www.w3.org/TR/2026/WD-vc-data-integrity-1.1-20261216/#verify-proof-0
  */
 export async function verifyProofOf(inputDocument: Json, proof: Json, documentLoader: DocumentLoader): Promise<VerifyResult> {
   const trace: Partial<Trace> = {};
   try {
     const unsecuredDocument = clone(inputDocument);
-    const proofOptions = clone(proof);                                                                                       // step 2
+    // Step 2
+    const proofOptions = clone(proof);
     delete proofOptions.proofValue;
-    const cryptosuite = proof.cryptosuite;                                                                                   // step 3
+    // Step 3: select the suite. Transformation checks the proof type at step 6.
+    const cryptosuite = proof.cryptosuite;
     const p = parametersFor(cryptosuite);
-    if(proof.type !== 'DataIntegrityProof' || !p) throw new SuiteError('PROOF_VERIFICATION_ERROR', `type ${proof.type}, cryptosuite ${cryptosuite}`);
-    const proofBytes = multibaseDecode(proof.proofValue);                                                                    // step 4
+    if(!p) throw new SuiteError('PROOF_VERIFICATION_ERROR', 'unsupported cryptosuite');
+    // Step 4
+    const proofBytes = multibaseDecode(proof.proofValue);
     trace.proofBytes = proofBytes;
-    if(p.hoistContext && proofOptions['@context'] !== undefined) {                                                           // step 5
-      if(!startsWithAllValues(inputDocument, proofOptions['@context'])) {                                                    // step 5.1
+    // Step 5
+    if(p.hoistContext && proofOptions['@context'] !== undefined) {
+      if(!startsWithAllValues(inputDocument, proofOptions['@context'])) {
         return { verified: false, verifiedDocument: null, error: CONTEXT_CHECK, trace };
       }
-      unsecuredDocument['@context'] = proofOptions['@context'];                                                              // step 5.2
+      unsecuredDocument['@context'] = proofOptions['@context'];
     }
-    const transformedData = await transformation(unsecuredDocument, proofOptions, cryptosuite, p.canonScheme, documentLoader); // step 6
-    trace.transformedDocument = transformedData; // Keep step 6 even if proof configuration fails.
-    const proofConfig = await proofConfiguration(proofOptions, cryptosuite, p.canonScheme, unsecuredDocument, documentLoader, trace); // step 7
-    const hashData = hashing(transformedData, proofConfig, p.hashName, trace);                                               // step 8
-    const publicKeyBytes = retrievePublicKeyBytes(proofOptions.verificationMethod);                                          // step 9 (Proof Verification)
+    // Step 6. The trace keeps the result even if step 7 fails.
+    const transformedData = await transformation(unsecuredDocument, proofOptions, cryptosuite, p.canonScheme, documentLoader);
+    trace.transformedDocument = transformedData;
+    // Step 7
+    const proofConfig = await proofConfiguration(proofOptions, cryptosuite, p.canonScheme, unsecuredDocument, documentLoader, trace);
+    // Step 8
+    const hashData = hashing(transformedData, proofConfig, p.hashName, trace);
+    // Step 9
+    const publicKeyBytes = retrievePublicKeyBytes(proofOptions.verificationMethod);
     const verified = verificationFunction(hashData, proofBytes, publicKeyBytes, trace);
-    return { verified, verifiedDocument: verified ? unsecuredDocument : null, trace };                                       // step 10
+    // Step 10
+    return { verified, verifiedDocument: verified ? unsecuredDocument : null, trace };
   } catch(e) {
     return { verified: false, verifiedDocument: null, error: String((e as Error).message), trace };
   }
