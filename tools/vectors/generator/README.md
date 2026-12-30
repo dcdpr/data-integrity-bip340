@@ -9,6 +9,7 @@ The generator implements the algorithms of `bip340-rdfc-2025` and `bip340-jcs-20
 | File | Content |
 |------|---------|
 | `src/suite.ts` | Create Proof and Verify Proof: the common algorithms of VC Data Integrity 1.1 with the parameters, the Signature Function, the Verification Function, and the `@context` rule of this specification |
+| `src/proof-sets.ts` | Proof sets and proof chains: the input document of each proof |
 | `src/keys.ts` | Multikey encoding of secp256k1 keys, and `did:key` verification methods |
 | `src/contexts.ts` | A JSON-LD document loader for the pinned contexts of `tools/vectors/contexts/` |
 | `src/jsonld.d.ts` | Types for the package `jsonld`, which has no type declarations |
