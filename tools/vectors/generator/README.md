@@ -20,8 +20,9 @@ The generator implements the algorithms of `bip340-rdfc-2025` and `bip340-jcs-20
 cd tools/vectors/generator
 bun install --frozen-lockfile
 bun x tsc --noEmit
+bun test
 ```
 
-`bun install` gets the packages from the network. `bun x tsc --noEmit` checks the types of each file in `src/` with the settings of `tsconfig.json`, and it writes no file.
+`bun install` gets the packages from the network. `bun x tsc --noEmit` checks the types of each file in `src/` and `tests/` with the settings of `tsconfig.json`, and it writes no file. `bun test` runs the tests in `tests/`.
 
 The job `generator` of the workflow `.github/workflows/vectors.yml` runs these commands on each pull request and on each push to `main`, with bun 1.4.4.

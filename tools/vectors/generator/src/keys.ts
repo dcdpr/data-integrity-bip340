@@ -64,13 +64,18 @@ export function keyPairFromSecret(secretKeyMultibase: string): KeyPair {
 
 /** Retrieve the 33-byte public key data of a `did:key` verification method. */
 export function retrievePublicKeyBytes(verificationMethod: Json): Bytes {
-  const match = /^did:key:([^#]+)#(.+)$/.exec(String(verificationMethod));
-  if(!match || match[1] !== match[2]) {
+  if(typeof verificationMethod !== 'string') {
+    throw new SuiteError('INVALID_VERIFICATION_METHOD', 'verificationMethod must be a string');
+  }
+  // The key is a base58-btc Multibase value, and the fragment repeats it.
+  const match = /^did:key:(z[1-9A-HJ-NP-Za-km-z]+)#\1$/.exec(verificationMethod);
+  if(!match) {
     throw new SuiteError('INVALID_VERIFICATION_METHOD', `verificationMethod ${verificationMethod}`);
   }
   const raw = multibaseDecode(match[1]);
-  if(raw.length !== 35 || !equalBytes(raw.slice(0, 2), PUBLIC_HEADER) || (raw[2] !== 0x02 && raw[2] !== 0x03)) {
+  const key = raw.subarray(PUBLIC_HEADER.length);
+  if(!equalBytes(raw.subarray(0, PUBLIC_HEADER.length), PUBLIC_HEADER) || !secp256k1.utils.isValidPublicKey(key, true)) {
     throw new SuiteError('INVALID_VERIFICATION_METHOD', 'the key is not a compressed secp256k1 public Multikey');
   }
-  return raw.slice(2);
+  return key;
 }
