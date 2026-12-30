@@ -1,7 +1,7 @@
 /** Files in a vector set and readers for the reference used for comparison. */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { type Bytes, type Json, utf8 } from './util.ts';
 
 export type FileClass =
@@ -16,9 +16,6 @@ export type SetFile = { path: string; bytes: Bytes; cls: FileClass; note?: strin
 
 /** The JSON text form of the generated files of `v0.1.0`: 2 spaces, no line feed at the end. */
 export const jsonText = (value: Json): Bytes => utf8(JSON.stringify(value, null, 2));
-
-/** The JSON file form of the sets that this generator defines: 2 spaces, and a line feed at the end. */
-export const jsonFile = (value: Json): Bytes => utf8(JSON.stringify(value, null, 2) + '\n');
 
 /** Reference files, identified by slash-separated paths relative to the reference root. */
 export interface Reference {
@@ -59,13 +56,4 @@ export function gitReference(repository: string, ref: string): Reference {
       .toString('utf8').split('\0').filter(Boolean).map(p => p.slice(prefix.length)).sort(),
     read: path => new Uint8Array(git('cat-file', 'blob', `${commit}:${prefix}${path}`)),
   };
-}
-
-/** Write the files of a set below a directory. */
-export function writeSet(files: SetFile[], outDir: string): void {
-  for(const f of files) {
-    const target = join(outDir, f.path);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, f.bytes);
-  }
 }
