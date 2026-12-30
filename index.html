@@ -1691,6 +1691,74 @@ signature mechanism.
       </p>
 
     </section>
+    <section class="informative" id="key-correlation">
+      <h3>Correlation Through a Public Key</h3>
+      <p>
+A verification method gives its public key to each party that retrieves it,
+and two verification methods with the same key are easy to link. The
+<a data-cite="cid#controlled-identifier-document-correlation-risks">Controlled
+Identifier Document Correlation Risks</a> section of [[CID]] states that
+identical verification methods in several documents can provide as much
+correlation information as the same identifier. Thus, different identifiers do
+not separate the activities of a controller that uses one key for all of them.
+      </p>
+      <p>
+Reusing a secp256k1 public key can also link activity across protocols
+(Section [[[#key-reuse]]]). A match links records to a key; it does not,
+by itself, identify the person or organization using it. For example:
+      </p>
+      <ul>
+        <li>
+Bitcoin. Transaction outputs are public. A Taproot output contains a
+32-byte output key, which is an internal key tweaked by a hash. When the output
+needs no script path, [[BIP341]] recommends a tweak that is a hash of the
+internal key alone, so anyone who knows the internal key can compute the output
+key and recognize payments to it. With a script path, the tweak also depends on
+the scripts.
+Earlier output types typically contain a hash of a public key or a script.
+For a public-key hash, an observer can compare the hash of the known key in
+the relevant encoding. A public key alone does not generally determine a
+script hash. [[BIP341]] states that Taproot outputs should never reuse keys,
+for privacy reasons.
+        </li>
+        <li>
+Nostr. An event's `pubkey` member contains its creator's 32-byte public
+key [[NIP-01]]. If the event signature verifies under the same key as the
+proof, the two uses are linked.
+        </li>
+        <li>
+DID methods that encode a key in the identifier. A secp256k1 `did:key`
+identifier [[DID-KEY]] contains the 33-byte compressed key. The key-based
+form of `did:btcr2` [[DID-BTCR2]] also encodes the public key. Its initial
+DID document lists three Bitcoin addresses derived from that key: P2PKH,
+P2WPKH, and P2TR. In both cases, the identifier itself discloses the key.
+        </li>
+      </ul>
+      <p>
+Different Multikey strings do not necessarily hide key reuse. Compressed
+points with the same X coordinate and different parity bytes represent the
+same BIP340 public key (Section [[[#key-encoding]]]).
+      </p>
+      <p>
+A `verificationMethod` URL that does not reveal the key offers only limited
+privacy. [[BIP340]] signatures do not support public key recovery, but an
+observer who can compute the signed message `m` can check the signature
+against known public keys, such as keys published on Nostr. A successful
+check links the proof to that key.
+      </p>
+      <p>
+Some controllers want this correlation. An example is an organization that
+wants others to link its proofs to a key that it has published. In other cases,
+a controller is advised to use a new key pair for each purpose, and for each
+relationship that it wants to keep separate. [[BIP340]] states that it is good
+cryptographic practice to use a key pair only for a single purpose. The
+<a data-cite="cid#identifier-correlation-risks">Identifier Correlation
+Risks</a> section of [[CID]] describes identifiers that are unique to each
+relationship, and [[CID]] states that the verification methods of such an
+identifier also need to be unique. A later change of the key does not remove a
+link that another party has already found.
+      </p>
+    </section>
     </section>
 
      <section class="appendix informative">
@@ -2086,6 +2154,10 @@ of that subsection. The section also has new informative subsections: the
 key encoding, key reuse and key derivation, the data that a proof protects,
 resource starvation, the verification context, multiple proofs and multiple
 signers, key management, and the tests of an implementation.
+        </li>
+        <li>
+The Privacy Considerations section has new informative text about the
+correlation through a public key.
         </li>
         <li>
 Various editorial corrections to the examples, the cross-references, and the
