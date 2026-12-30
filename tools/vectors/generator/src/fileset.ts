@@ -1,7 +1,7 @@
 /** Files in a vector set and readers for the reference used for comparison. */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { type Bytes, type Json, utf8 } from './util.ts';
 
 export type FileClass =
@@ -61,11 +61,35 @@ export function gitReference(repository: string, ref: string): Reference {
   };
 }
 
-/** Write the files of a set below a directory. */
-export function writeSet(files: SetFile[], outDir: string): void {
-  for(const f of files) {
-    const target = join(outDir, f.path);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, f.bytes);
+type Difference = { path: string; detail: string };
+
+/** Compare paths and bytes. The caller decides whether reference-only files are differences. */
+export function compareSet(files: SetFile[], reference: Reference): { differences: Difference[]; extra: string[] } {
+  const remaining = new Set<string>();
+  for(const path of reference.list()) {
+    if(remaining.has(path)) throw new Error(`duplicate path in the reference: ${path}`);
+    remaining.add(path);
   }
+
+  const differences: Difference[] = [];
+  const built = new Set<string>();
+  for(const { path, bytes } of files) {
+    if(built.has(path)) {
+      differences.push({ path, detail: 'duplicate path in the built set' });
+      continue;
+    }
+    built.add(path);
+    if(!remaining.delete(path)) {
+      differences.push({ path, detail: 'the reference does not have this file' });
+      continue;
+    }
+    const want = reference.read(path);
+    const common = Math.min(bytes.length, want.length);
+    let at = 0;
+    while(at < common && bytes[at] === want[at]) at++;
+    if(at !== bytes.length || at !== want.length) {
+      differences.push({ path, detail: `built ${bytes.length} bytes, reference ${want.length} bytes, first difference at byte ${at}` });
+    }
+  }
+  return { differences, extra: [...remaining] };
 }

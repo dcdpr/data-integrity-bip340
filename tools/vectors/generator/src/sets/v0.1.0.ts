@@ -1,18 +1,7 @@
 /**
- * Rebuild vector files from `TestVectors/` at the `v0.1.0` tag.
- *
- * The 40 published files are the frozen reference. Return the inputs and computed outputs in memory
- * for byte-for-byte comparison; do not write to the reference.
- *
- * Inputs (read from the reference): the document, the key pairs, and the 2 `aux_rand` values.
- * Definitions (in this module): the proof options of the 6 proofs, and the name and form of each file.
- * The 4 signatures of the proof set and chain have an `aux_rand` that is not known. For these, the module
- * takes the signature from the reference and verifies it.
- *
- * Use the published public Multikey in each verification method. The single proofs share one key pair
- * with the correct parity. Three other pairs (`keyPair1`, `keyPair3`, and `keyPair4`) have the right X
- * coordinate but a compressed-key prefix of 02 instead of 03. Derive each public key to check the
- * published X coordinate and parity, not to replace the published key.
+ * Rebuild the 40 files of `v0.1.0` in memory. The two single proofs have a recorded
+ * `aux_rand`. For the proof set and chain, reuse the four published signatures and
+ * verify each one against its reconstructed input.
  */
 import type { DocumentLoader } from '../contexts.ts';
 import { type FileClass, type Reference, type SetFile, jsonText } from '../fileset.ts';
@@ -20,84 +9,109 @@ import { didKeyVerificationMethod, keyPairFromSecret, multibaseDecode, retrieveP
 import { addProof, verifyProofs } from '../proof-sets.ts';
 import { type Signer, bip340Signer, createProof, verifyProof, verifyProofOf } from '../suite.ts';
 import { type Bytes, type Json, equalBytes, hex, unhex, utf8 } from '../util.ts';
+import { type Check, JCS, PURPOSE, RDFC, TYPE } from './common.ts';
 
-export type Check = { ok: boolean; id: string; detail: string };
-export type ReferenceSignature = { label: string; verificationMethod: string; files: string[]; cause: string };
+export type ReferenceSignature = { label: string; verificationMethod: string; files: string[] };
 export type KnownDefect = { id: string; detail: string };
 export type BuiltSet = { files: SetFile[]; checks: Check[]; referenceSignatures: ReferenceSignature[]; knownDefects: KnownDefect[] };
 
-const TYPE = 'DataIntegrityProof';
-const PURPOSE = 'assertionMethod';
-const RDFC = 'bip340-rdfc-2025';
-const JCS = 'bip340-jcs-2025';
-/** The key pairs of `v0.1.0` with a published public key of the wrong parity. */
-const PARITY_DEFECT = ['keyPair1', 'keyPair3', 'keyPair4'];
+// Exact derived keys recorded by K-PARITY in tools/vectors/known-failures.json.
+// The exceptions apply only to these named proof-set and chain keys, never to the shared key.
+const PARITY_DEFECT = new Map([
+  ['keyPair1', '0358123958847417188a5c2123cd73ceea43ac6035a08ff904f552508ddbfa02ad'],
+  ['keyPair3', '03c9bef4786f08f801dff75446c22253c0b798960fcaed02d3d628c70bb49b3c59'],
+  ['keyPair4', '034ef0f0d63d1819fbf94f1521cb70c7d97f93619d7cc17f5c1362f02b14980d13'],
+]);
 
-/** A signer that returns a signature of the reference. Use it only for a signature with an `aux_rand` that is not known. */
-const referenceSigner = (signature: Bytes): Signer => ({ sign: () => signature });
+/** Use the published Multikey for the method. Derive the public key only for comparison. */
+export function checkV010Key(name: string, pair: Json) {
+  if(typeof pair?.publicKeyMultibase !== 'string') throw new Error(`${name}.publicKeyMultibase must be a string`);
+  const verificationMethod = didKeyVerificationMethod(pair.publicKeyMultibase);
+  const published = retrievePublicKeyBytes(verificationMethod);
+  const { secretKey, publicKey: derived } = keyPairFromSecret(pair.privateKeyMultibase);
+  const expected = PARITY_DEFECT.get(name);
+  const sameX = equalBytes(published.subarray(1), derived.subarray(1));
+  const derivedHex = hex(derived);
+  const known = expected === derivedHex && sameX && published[0] === 0x02 && derived[0] === 0x03;
+  // A corrected defect also differs from the frozen reference.
+  const check: Check = {
+    id: `K-PUBLIC:${name}`,
+    ok: expected === undefined ? sameX && published[0] === derived[0] : known,
+    detail: `same X coordinate: ${sameX}; published ${hex(published)}, derived ${derivedHex}` +
+      (expected !== undefined && !known ? `; expected derived key ${expected} and published prefix 02` : ''),
+  };
+  const defect = known ? { id: `K-PARITY:${name}`, detail: `published prefix 02 instead of 03 (${expected})` } : undefined;
+  return { verificationMethod, secretKey, check, defect };
+}
 
-const CAUSE = 'v0.1.0 does not record aux_rand for these four signatures, so the generator reuses the published signature bytes.';
-
-export async function buildV010(reference: Reference, documentLoader: DocumentLoader): Promise<BuiltSet> {
+/** Build the 25 single-proof files using just the document, shared key pair and two aux_rand files. */
+export async function buildV010Singles(reference: Reference, documentLoader: DocumentLoader): Promise<BuiltSet & { document: Json }> {
   const files: SetFile[] = [];
-  const checks: Check[] = [];
-  const knownDefects: KnownDefect[] = [];
-  const text = (bytes: Bytes): string => new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  const decoder = new TextDecoder('utf-8', { fatal: true });
   const input = (path: string, note: string): string => {
     const bytes = reference.read(path);
     files.push({ path, bytes, cls: 'input', note });
-    return text(bytes);
+    return decoder.decode(bytes);
   };
-  const out = (path: string, bytes: Bytes, cls: FileClass = 'generated', note?: string) => { files.push({ path, bytes, cls, note }); };
+  const out = (path: string, bytes: Bytes) => { files.push({ path, bytes, cls: 'generated' }); };
 
-  // ---- Inputs: the document and the keys. The verification method of a key pair uses the published public key.
   const document: Json = JSON.parse(input('unsigned.json', 'the document'));
-  const secretKeys = new Map<string, Bytes>();
-  const key = (name: string, pair: Json): string => {
-    const computed = keyPairFromSecret(pair.privateKeyMultibase);
-    const verificationMethod = didKeyVerificationMethod(pair.publicKeyMultibase);
-    const published = retrievePublicKeyBytes(verificationMethod);
-    const sameX = equalBytes(published.subarray(1), computed.publicKey.subarray(1));
-    const sameParity = published[0] === computed.publicKey[0];
-    const expectDefect = PARITY_DEFECT.includes(name);
-    const knownDefect = expectDefect && sameX && published[0] === 0x02 && computed.publicKey[0] === 0x03;
-    const state = `same X coordinate: ${sameX}; compressed-key prefix: published ${hex(published.subarray(0, 1))}, derived ${hex(computed.publicKey.subarray(0, 1))}`;
-    checks.push({ ok: expectDefect ? knownDefect : sameX && sameParity, id: `K-PUBLIC:${name}`, detail: state });
-    if(knownDefect) knownDefects.push({ id: `K-PARITY:${name}`, detail: `the published compressed key starts with 02, but the derived key starts with 03 (${hex(computed.publicKey)})` });
-    secretKeys.set(verificationMethod, computed.secretKey);
-    return verificationMethod;
-  };
-  const single = key('keyPair', JSON.parse(input('keyPair.json', 'the key pair of the 2 single proofs')));
-  const multi: Json = JSON.parse(input('proof-set-chain/multiKeyPairs.json', 'the 4 key pairs of the proof set and chain'));
-  const [k1, k2, k3, k4] = ['keyPair1', 'keyPair2', 'keyPair3', 'keyPair4'].map(name => key(name, multi[name]));
+  const pair = JSON.parse(input('keyPair.json', 'the shared single-proof key pair'));
+  const { verificationMethod, secretKey, check } = checkV010Key('keyPair', pair);
+  const checks = [check];
+  const secretKeys = new Map([[verificationMethod, secretKey]]);
 
-  // ---- The 2 single proofs. Each has a stated aux_rand, so each file is computed.
-  for(const { suite, dir, tag } of [{ suite: RDFC, dir: RDFC, tag: 'DataInt' }, { suite: JCS, dir: JCS, tag: 'JCS' }]) {
-    const auxRand = unhex(input(`${dir}/randomAuxHex${tag}.txt`, `the aux_rand of the ${suite} proof`));
-    const options: Json = { type: TYPE, cryptosuite: suite, created: '2023-02-24T23:36:38Z', verificationMethod: single, proofPurpose: PURPOSE };
+  // Both proofs have a recorded aux_rand, so we can compute their signatures and all other outputs.
+  for(const [suite, tag] of [[RDFC, 'DataInt'], [JCS, 'JCS']] as const) {
+    const auxRand = unhex(input(`${suite}/randomAuxHex${tag}.txt`, `the aux_rand of the ${suite} proof`));
+    const options = { type: TYPE, cryptosuite: suite, created: '2023-02-24T23:36:38Z', verificationMethod, proofPurpose: PURPOSE };
     const { proof, trace } = await createProof(document, options, bip340Signer(secretKeys, auxRand), documentLoader);
     const secured = { ...document, proof };
-    out(`${dir}/proofConfig${tag}.json`, jsonText(trace.proofConfig));
-    out(`${dir}/canonDoc${tag}.txt`, utf8(trace.transformedDocument));
-    out(`${dir}/proofCanon${tag}.txt`, utf8(trace.canonicalProofConfig));
-    out(`${dir}/docHash${tag}.txt`, utf8(hex(trace.transformedDocumentHash)));
-    out(`${dir}/proofHash${tag}.txt`, utf8(hex(trace.proofConfigHash)));
-    out(`${dir}/combinedHash${tag}.txt`, utf8(hex(trace.hashData)));
-    if(suite === JCS) out(`${dir}/hashDataJCS.txt`, utf8(hex(trace.hashData)));
-    out(`${dir}/finalHash${tag}.txt`, utf8(hex(trace.m)));
-    out(`${dir}/sigHex${tag}.txt`, utf8(hex(trace.proofBytes)));
-    out(`${dir}/sigBTC58${tag}.txt`, utf8(proof.proofValue));
-    out(`${dir}/signed${tag}.json`, jsonText(secured));
+    out(`${suite}/proofConfig${tag}.json`, jsonText(trace.proofConfig));
+    out(`${suite}/canonDoc${tag}.txt`, utf8(trace.transformedDocument));
+    out(`${suite}/proofCanon${tag}.txt`, utf8(trace.canonicalProofConfig));
+    out(`${suite}/docHash${tag}.txt`, utf8(hex(trace.transformedDocumentHash)));
+    out(`${suite}/proofHash${tag}.txt`, utf8(hex(trace.proofConfigHash)));
+    out(`${suite}/combinedHash${tag}.txt`, utf8(hex(trace.hashData)));
+    if(suite === JCS) out(`${suite}/hashDataJCS.txt`, utf8(hex(trace.hashData)));
+    out(`${suite}/finalHash${tag}.txt`, utf8(hex(trace.m)));
+    out(`${suite}/sigHex${tag}.txt`, utf8(hex(trace.proofBytes)));
+    out(`${suite}/sigBTC58${tag}.txt`, utf8(proof.proofValue));
+    out(`${suite}/signed${tag}.json`, jsonText(secured));
     const v = await verifyProof(secured, documentLoader);
     checks.push({ ok: v.verified, id: `V-SINGLE:${suite}`, detail: `Verify Proof of the generated document gives ${v.verified}${v.error ? ` (${v.error})` : ''}` });
   }
+
+  return { document, files, checks, referenceSignatures: [], knownDefects: [] };
+}
+
+/** A signer for the four signatures whose aux_rand was not recorded. */
+const referenceSigner = (signature: Bytes): Signer => ({ sign: () => signature });
+
+export async function buildV010(reference: Reference, documentLoader: DocumentLoader): Promise<BuiltSet> {
+  const { document, files, checks, knownDefects } = await buildV010Singles(reference, documentLoader);
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const text = (bytes: Bytes) => decoder.decode(bytes);
+  const out = (path: string, bytes: Bytes, cls: FileClass = 'generated') => { files.push({ path, bytes, cls }); };
+  const D = 'proof-set-chain';
+  const path = `${D}/multiKeyPairs.json`;
+  const bytes = reference.read(path);
+  files.push({ path, bytes, cls: 'input', note: 'the four proof-set and chain key pairs' });
+  const multi = JSON.parse(text(bytes));
+  const secretKeys = new Map<string, Bytes>();
+  const [k1, k2, k3, k4] = ['keyPair1', 'keyPair2', 'keyPair3', 'keyPair4'].map(name => {
+    const { verificationMethod, secretKey, check, defect } = checkV010Key(name, multi[name]);
+    checks.push(check);
+    if(defect) knownDefects.push(defect);
+    secretKeys.set(verificationMethod, secretKey);
+    return verificationMethod;
+  });
 
   // ---- The proof set (P1, P2) and the proof chain (P3 after P1 and P2; P4 after P3). All use bip340-rdfc-2025.
   const P1: Json = { type: TYPE, id: 'urn:uuid:26329423-bec9-4b2e-88cb-a7c7d9dc4544', cryptosuite: RDFC, created: '2023-02-24T23:36:38Z', verificationMethod: k1, proofPurpose: PURPOSE };
   const P2: Json = { type: TYPE, id: 'urn:uuid:8cc9022b-6b14-4cf3-8571-74972c5feb54', cryptosuite: RDFC, created: '2023-02-24T23:36:38Z', verificationMethod: k2, proofPurpose: PURPOSE };
   const P3: Json = { type: TYPE, id: 'urn:uuid:d94f792a-c546-4d06-b38a-da070ab56c23', cryptosuite: RDFC, created: '2023-02-26T22:06:38Z', verificationMethod: k3, proofPurpose: PURPOSE, previousProof: [P1.id, P2.id] };
   const P4: Json = { type: TYPE, cryptosuite: RDFC, created: '2023-02-26T22:16:38Z', verificationMethod: k4, proofPurpose: PURPOSE, previousProof: P3.id };
-  const D = 'proof-set-chain';
   const steps: { label: string; options: Json; config: string; signedConfig: string; tempDoc?: string; signedDoc: string }[] = [
     { label: 'P1', options: P1, config: 'proofSetConfig1.json', signedConfig: 'proofSetConfigSigned1.json', signedDoc: 'signedProofSet1.json' },
     { label: 'P2', options: P2, config: 'proofSetConfig2.json', signedConfig: 'proofSetConfigSigned2.json', signedDoc: 'signedProofSet2.json' },
@@ -105,17 +119,17 @@ export async function buildV010(reference: Reference, documentLoader: DocumentLo
     { label: 'P4', options: P4, config: 'proofChainConfig2.json', signedConfig: 'proofChainConfigSigned2.json', tempDoc: 'proofChainTempDoc2.json', signedDoc: 'signedProofChain2.json' },
   ];
   const fixedSigners = [0x00, 0xff].map(byte => bip340Signer(secretKeys, new Uint8Array(32).fill(byte)));
-  // P1 through P3 have distinct ids; only P4 has no id.
-  const signaturesById = new Map<string | undefined, ReferenceSignature>();
+  const pathsBySignature = new Map<string, Set<string>>();
   const signedFile = (name: string, value: Json) => {
     const path = `${D}/${name}`;
-    const proofs = value.proof ?? value; // A secured document, or a signed proof configuration.
-    const labels = (Array.isArray(proofs) ? proofs : [proofs]).map(proof => {
-      const signature = signaturesById.get(proof.id)!;
-      signature.files.push(path);
-      return signature.label;
-    });
-    out(path, jsonText(value), 'reference-signature', `reference signatures: ${labels.join(', ')}`);
+    // A signed configuration is itself a proof; a document contains one proof or a list.
+    const proofs = value.proof ?? value;
+    for(const { proofValue } of Array.isArray(proofs) ? proofs : [proofs]) {
+      const paths = pathsBySignature.get(proofValue);
+      if(paths) paths.add(path);
+      else pathsBySignature.set(proofValue, new Set([path]));
+    }
+    out(path, jsonText(value), 'reference-signature');
   };
   let current: Json = document;
   for(const s of steps) {
@@ -126,7 +140,6 @@ export async function buildV010(reference: Reference, documentLoader: DocumentLo
     checks.push({ ok: v.verified, id: `V-REFERENCE-SIGNATURE:${s.label}`, detail: `Verify Proof with the signature of the reference gives ${v.verified}${v.error ? ` (${v.error})` : ''}; m=${hex(r.trace.m)}` });
     const notFixed = fixedSigners.every(signer => !equalBytes(signer.sign(r.trace.m, s.options.verificationMethod), signature));
     checks.push({ ok: notFixed, id: `A-NOT-FIXED:${s.label}`, detail: `the signature of the reference ${notFixed ? 'differs from' : 'EQUALS'} BIP340 Sign with an aux_rand of 32 bytes 00 or 32 bytes FF` });
-    signaturesById.set(s.options.id, { label: s.label, verificationMethod: s.options.verificationMethod, files: [], cause: CAUSE });
     signedFile(s.signedConfig, r.proof);
     if(s.tempDoc) signedFile(s.tempDoc, r.inputDocument);
     signedFile(s.signedDoc, r.securedDocument);
@@ -135,5 +148,11 @@ export async function buildV010(reference: Reference, documentLoader: DocumentLo
   const all = await verifyProofs(current, documentLoader);
   checks.push({ ok: all.verified && all.results.length === 4, id: 'V-CHAIN', detail: `the 4 proofs of the last document verify: ${all.results.map(r => r.verified).join(', ')}` });
 
-  return { files, checks, referenceSignatures: [...signaturesById.values()], knownDefects };
+  const referenceSignatures: ReferenceSignature[] = steps.map(({ label, options }, i) => ({
+    label,
+    verificationMethod: options.verificationMethod,
+    files: [...pathsBySignature.get(current.proof[i].proofValue)!],
+  }));
+
+  return { files, checks, referenceSignatures, knownDefects };
 }

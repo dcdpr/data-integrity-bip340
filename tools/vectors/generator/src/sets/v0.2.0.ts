@@ -9,9 +9,9 @@
  */
 import type { DocumentLoader } from '../contexts.ts';
 import { type SetFile, jsonFile } from '../fileset.ts';
-import { type KeyPair, keyPairFromSecret } from '../keys.ts';
+import { keyPairFromSecret } from '../keys.ts';
 import { type Bytes, type Json, hex } from '../util.ts';
-import type { Check } from './v0.1.0.ts';
+import type { Check } from './common.ts';
 
 export const SET_NAME = 'v0.2.0';
 
@@ -43,17 +43,16 @@ const CREDENTIAL: Json = {
 const { '@context': _context, ...CREDENTIAL_NO_CONTEXT } = CREDENTIAL;
 
 const DOCUMENTS: Record<string, Json> = {
-  // The document of the `v0.1.0` vectors.
   'credential': CREDENTIAL,
-  // Text that is not ASCII: characters of 2, 3, and 4 bytes in UTF-8, and the letter e with a combining
-  // accent (2 code points) next to the one code point of the same letter. No step normalizes the text.
+  // The text includes 2-, 3- and 4-byte UTF-8 characters. Keep both spellings of é:
+  // e followed by a combining acute accent and the single precomposed character.
   'credential-non-ascii': {
     ...CREDENTIAL,
     name: 'Dipl\u00f4me d\u2019ancien \u00e9l\u00e8ve',
     description: 'Za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144. \u5352\u696d\u8a3c\u660e\u66f8 \u{1f393}. e\u0301 and \u00e9 are different text.',
     credentialSubject: { id: 'did:example:abcdefgh', alumniOf: 'H\u00f8gskolen i \u00d8stfold' },
   },
-  // A document with only the first context. The cases that add a context to a signed document start here.
+  // Only the credentials v2 context, without the examples context or its terms.
   'credential-minimal': {
     '@context': [V2],
     id: 'urn:uuid:58172aac-d8ba-11ed-83dd-0b3aef56cc33',
@@ -77,11 +76,9 @@ export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV0
   const check = (ok: boolean, id: string, detail: string) => { checks.push({ ok, id, detail }); };
 
   // ---- Keys and documents.
-  const keys: Record<string, KeyPair> = {};
   const keyFile: Json = {};
   for(const [name, def] of Object.entries(KEYS)) {
     const k = keyPairFromSecret(def.secretKeyMultibase);
-    keys[name] = k;
     const publicKey = hex(k.publicKey);
     check(k.evenY === def.evenY, `K-PARITY:${name}`, `public key ${publicKey}: expected ${def.evenY ? 'even' : 'odd'} Y, got ${k.evenY ? 'even' : 'odd'} Y`);
     keyFile[name] = {
@@ -98,8 +95,7 @@ export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV0
 
   out('manifest.json', jsonFile({
     set: SET_NAME,
-    description: 'Test vectors of the cryptosuites bip340-rdfc-2025 and bip340-jcs-2025.'
-      + (cases.length ? ' See README.md for the members of a case.' : ''),
+    description: 'Test vectors of the cryptosuites bip340-rdfc-2025 and bip340-jcs-2025.',
     keys: 'keys.json',
     cases,
   }));
