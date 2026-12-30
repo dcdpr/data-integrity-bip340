@@ -1690,6 +1690,34 @@ interest, the [[[?VC-DI-BBS]]] specification provides an unlinkable digital
 signature mechanism.
       </p>
 
+      <p>
+The suites in [[?VC-DI-ECDSA]] use P-256 or P-384 public keys; the suite
+in [[?VC-DI-BBS]] uses BLS12-381 public keys. A secp256k1 key pair is
+not compatible with these suites, regardless of its Multikey encoding.
+      </p>
+
+      <p>
+These BIP340 cryptosuites protect the transformed document, not each claim
+separately. If removing a value changes the protected data, the original
+proof no longer verifies. Removing the value does not guarantee its
+confidentiality either. If a holder shares the original proof and the rest
+of the document, the proof can confirm a guess about an omitted value with
+few plausible alternatives, such as a date of birth.
+      </p>
+
+      <p>
+Presenting the same proof more than once exposes the same `proofValue`
+each time. The <a data-cite="VC-DATA-INTEGRITY#unlinkability">Unlinkability</a>
+section of [[VC-DATA-INTEGRITY]] identifies a static signature as a way to
+link presentations. A holder cannot derive a fresh signature under the same
+key from the proof alone. With the BIP340 Sign algorithm, the same secret
+key, message `m`, and auxiliary random data `a` give the same signature and
+hence the same `proofValue` (Section [[[#signature-function]]]). Signing
+again with different `a` can change the signature, but proofs that verify
+under the same public key remain linkable
+(Section [[[#key-correlation]]]).
+      </p>
+
     </section>
     <section class="informative" id="key-correlation">
       <h3>Correlation Through a Public Key</h3>
@@ -2157,7 +2185,8 @@ signers, key management, and the tests of an implementation.
         </li>
         <li>
 The Privacy Considerations section has new informative text about the
-correlation through a public key.
+correlation through a public key, and the limits of selective disclosure and of
+unlinkable disclosure.
         </li>
         <li>
 Various editorial corrections to the examples, the cross-references, and the
