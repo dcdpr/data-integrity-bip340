@@ -41,6 +41,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Fetch the v0.1.0 reference
+        run: git fetch --no-tags --depth=1 origin refs/tags/v0.1.0
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.4"
@@ -50,3 +52,9 @@ jobs:
         run: bun x tsc --noEmit
       - name: Run the tests
         run: bun test
+      - name: Build the vector set of v0.1.0 again and compare each file, with no network
+        run: |
+          # A new network namespace has no network. setpriv drops root again.
+          offline() { sudo unshare --net -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups env HOME="$HOME" "$@"; }
+          BUN="$(command -v bun)"
+          offline "$BUN" src/reproduce.ts --ref 1202bcc2bb879f98d94bfd1fd38ca11a98e1e065

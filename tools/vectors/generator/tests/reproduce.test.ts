@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, chmodSync, cpSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import chain from '../../../../TestVectors/proof-set-chain/signedProofChain2.json';
 import { pinnedDocumentLoader } from '../src/contexts.ts';
 import { directoryReference } from '../src/fileset.ts';
 import { multibaseDecode, multibaseEncode } from '../src/keys.ts';
@@ -14,6 +15,46 @@ const output = 'bip340-jcs-2025/canonDocJCS.txt';
 // Run from a usable reference so an empty --reference-dir cannot silently select the working directory.
 const run = (...args: string[]) => spawnSync(process.execPath,
   [resolve(import.meta.dir, '../src/reproduce.ts'), ...args], { cwd: vectors, encoding: 'utf8' });
+
+test('each reference signature lists exactly the files that contain it', async () => {
+  const loader = pinnedDocumentLoader(join(root, 'tools/vectors/contexts'));
+  const { referenceSignatures } = await buildV010(directoryReference(vectors), loader);
+  const published = directoryReference(join(vectors, 'proof-set-chain'));
+  const decoder = new TextDecoder();
+  const files = published.list().filter(name => name.endsWith('.json')).map(name => {
+    const doc = JSON.parse(decoder.decode(published.read(name)));
+    // A signed configuration is itself a proof. A document carries one proof or a list.
+    const proofs: { proofValue?: string }[] = Array.isArray(doc.proof) ? doc.proof : [doc.proof ?? doc];
+    return { path: `proof-set-chain/${name}`, proofs };
+  });
+
+  expect(chain.proof).toHaveLength(4);
+  expect(referenceSignatures).toHaveLength(chain.proof.length);
+  for(const [i, proof] of chain.proof.entries()) {
+    const signature = referenceSignatures.find(s => s.label === `P${i + 1}`);
+    const expected = files.filter(f => f.proofs.some(p => p.proofValue === proof.proofValue)).map(f => f.path);
+    expect(signature?.verificationMethod).toBe(proof.verificationMethod);
+    expect(signature?.files.toSorted()).toEqual(expected);
+  }
+});
+
+test('signature reporting ignores matches outside proofValue fields', async () => {
+  const published = directoryReference(vectors);
+  const loader = pinnedDocumentLoader(join(root, 'tools/vectors/contexts'));
+  const { referenceSignatures } = await buildV010({
+    ...published,
+    read(path) {
+      const bytes = published.read(path);
+      if(path !== 'unsigned.json') return bytes;
+      const doc = JSON.parse(new TextDecoder().decode(bytes));
+      doc.name = chain.proof[3].proofValue;
+      return new TextEncoder().encode(JSON.stringify(doc));
+    },
+  }, loader);
+  expect(referenceSignatures.find(s => s.label === 'P4')?.files.toSorted()).toEqual([
+    'proof-set-chain/proofChainConfigSigned2.json', 'proof-set-chain/signedProofChain2.json',
+  ]);
+});
 
 test('directory-only files are reported but do not fail the default comparison', () => {
   const result = run();

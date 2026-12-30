@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { resolve } from 'node:path';
 import { pinnedDocumentLoader } from '../src/contexts.ts';
 import { directoryReference } from '../src/fileset.ts';
-import { buildV010 } from '../src/sets/v0.1.0.ts';
+import { buildV010Singles } from '../src/sets/v0.1.0.ts';
 
 test('rebuild both single proofs from just four inputs', async () => {
   const published = directoryReference(resolve(import.meta.dir, '../../../../TestVectors'));
@@ -14,7 +14,7 @@ test('rebuild both single proofs from just four inputs', async () => {
   ];
   const allowed = new Map(inputs.map(path => [path, published.read(path)]));
   const reads: string[] = [];
-  const result = await buildV010({
+  const result = await buildV010Singles({
     name: 'four inputs only',
     list() { throw new Error('the builder must not list the reference'); },
     read(path) {
