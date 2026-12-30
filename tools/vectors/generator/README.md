@@ -13,9 +13,10 @@ The generator implements the algorithms of `bip340-rdfc-2025` and `bip340-jcs-20
 | `src/keys.ts` | Multikey encoding of secp256k1 keys, and `did:key` verification methods |
 | `src/contexts.ts` | A JSON-LD document loader for the pinned contexts of `tools/vectors/contexts/` |
 | `src/jsonld.d.ts` | Types for the package `jsonld`, which has no type declarations |
-| `src/fileset.ts` | Vector files and reference readers for directories and Git commits |
+| `src/fileset.ts` | Vector files, reference readers, and byte-for-byte comparison |
 | `src/sets/common.ts` | Check type and proof constants shared by the vector sets |
 | `src/sets/v0.1.0.ts` | Rebuilds the `v0.1.0` single-proof vectors in memory |
+| `src/reproduce.ts` | Compares the rebuilt `v0.1.0` files with a directory or Git reference |
 
 ## Run
 

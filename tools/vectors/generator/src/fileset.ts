@@ -57,3 +57,36 @@ export function gitReference(repository: string, ref: string): Reference {
     read: path => new Uint8Array(git('cat-file', 'blob', `${commit}:${prefix}${path}`)),
   };
 }
+
+type Difference = { path: string; detail: string };
+
+/** Compare paths and bytes. The caller decides whether reference-only files are differences. */
+export function compareSet(files: SetFile[], reference: Reference): { differences: Difference[]; extra: string[] } {
+  const remaining = new Set<string>();
+  for(const path of reference.list()) {
+    if(remaining.has(path)) throw new Error(`duplicate path in the reference: ${path}`);
+    remaining.add(path);
+  }
+
+  const differences: Difference[] = [];
+  const built = new Set<string>();
+  for(const { path, bytes } of files) {
+    if(built.has(path)) {
+      differences.push({ path, detail: 'duplicate path in the built set' });
+      continue;
+    }
+    built.add(path);
+    if(!remaining.delete(path)) {
+      differences.push({ path, detail: 'the reference does not have this file' });
+      continue;
+    }
+    const want = reference.read(path);
+    const common = Math.min(bytes.length, want.length);
+    let at = 0;
+    while(at < common && bytes[at] === want[at]) at++;
+    if(at !== bytes.length || at !== want.length) {
+      differences.push({ path, detail: `built ${bytes.length} bytes, reference ${want.length} bytes, first difference at byte ${at}` });
+    }
+  }
+  return { differences, extra: [...remaining] };
+}
