@@ -1710,9 +1710,11 @@ by itself, identify the person or organization using it. For example:
       <ul>
         <li>
 Bitcoin. Transaction outputs are public. A Taproot output contains a
-32-byte output key. Given the internal key and the tweak, an observer can
-compute the output key and recognize payments to it. The tweak [[BIP341]]
-recommends when no script path is needed depends only on the internal key.
+32-byte output key, which is an internal key tweaked by a hash. When the output
+needs no script path, [[BIP341]] recommends a tweak that is a hash of the
+internal key alone, so anyone who knows the internal key can compute the output
+key and recognize payments to it. With a script path, the tweak also depends on
+the scripts.
 Earlier output types typically contain a hash of a public key or a script.
 For a public-key hash, an observer can compare the hash of the known key in
 the relevant encoding. A public key alone does not generally determine a
