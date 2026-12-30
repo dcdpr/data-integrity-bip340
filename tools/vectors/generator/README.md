@@ -13,20 +13,24 @@ The generator implements the algorithms of `bip340-rdfc-2025` and `bip340-jcs-20
 | `src/keys.ts` | Multikey encoding of secp256k1 keys, and `did:key` verification methods |
 | `src/contexts.ts` | A JSON-LD document loader for the pinned contexts of `tools/vectors/contexts/` |
 | `src/jsonld.d.ts` | Types for the package `jsonld`, which has no type declarations |
-| `src/fileset.ts` | A vector set as a list of files, and the reference of a compare |
-| `src/sets/v0.1.0.ts` | The vector set of `v0.1.0`, as definitions of the generator |
-| `src/reproduce.ts` | Compares the rebuilt `v0.1.0` files with a directory or Git reference; `--write` exports to a separate new or empty directory |
+| `src/fileset.ts` | Vector files, reference readers, and byte-for-byte comparison |
+| `src/sets/common.ts` | Check type and proof constants shared by the vector sets |
+| `src/sets/v0.1.0.ts` | Rebuilds the `v0.1.0` single proofs, proof set, and chain in memory |
+| `src/reproduce.ts` | Compares the rebuilt `v0.1.0` files with a directory or Git reference |
 
 ## Run
+
+If a shallow clone lacks the `v0.1.0` commit, run `git fetch --no-tags --depth=1 origin refs/tags/v0.1.0` first.
 
 ```
 cd tools/vectors/generator
 bun install --frozen-lockfile
 bun x tsc --noEmit
+bun test
 bun src/reproduce.ts --ref 1202bcc2bb879f98d94bfd1fd38ca11a98e1e065
 ```
 
-`bun install` gets the packages from the network. `bun x tsc --noEmit` checks the types of each file in `src/` with the settings of `tsconfig.json`, and it writes no file. The last command makes no network request: the JSON-LD contexts come from `tools/vectors/contexts/`, and the check compares the SHA-256 digest of each context with `manifest.json`.
+`bun install` gets the packages from the network. `bun x tsc --noEmit` checks the types of each file in `src/` and `tests/` with the settings of `tsconfig.json`, and it writes no file. `bun test` runs the tests in `tests/`. The last command makes no network request: the JSON-LD contexts come from `tools/vectors/contexts/`, and the check compares the SHA-256 digest of each context with `manifest.json`.
 
 The job `generator` of the workflow `.github/workflows/vectors.yml` runs these commands on each pull request and on each push to `main`, with bun 1.4.4. It runs the last command with no network.
 
@@ -34,11 +38,10 @@ The job `generator` of the workflow `.github/workflows/vectors.yml` runs these c
 
 Options of `src/reproduce.ts`:
 
-- `--ref <commit or tag>`: compare paths and bytes with `TestVectors/` at that revision. Missing, extra, or changed files count as differences.
+- `--ref <commit or tag>`: compare paths and bytes with `TestVectors/` at that revision. Missing or changed outputs and extra files count as differences.
 - `--reference-dir <dir>`: compare with a directory instead (default: this repository’s `TestVectors/`). Extra files in the directory are reported as `OTHER`, not as differences.
-- `--write <dir>`: export the built files after comparison. The directory must be new or empty and outside both the reference directory and `TestVectors/`.
 
-Exit codes: 0 if the comparison and checks pass, 1 for differences or failed checks, and 2 for usage errors.
+Exit codes: 0 if the comparison and checks pass, 1 for differences or failed checks, and 2 if the options or the reference cannot be used. If any of the 5 inputs or 4 signed proof configurations is missing, the build stops with exit code 2.
 
 The 40 files in `TestVectors/` at `v0.1.0` (commit `1202bcc2bb879f98d94bfd1fd38ca11a98e1e065`) are the frozen reference. The check compares each file byte for byte without changing the reference.
 

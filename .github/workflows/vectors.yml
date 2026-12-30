@@ -1,4 +1,4 @@
-# Offline checks of the files in TestVectors/, and the type check of the vector generator.
+# Offline checks of the files in TestVectors/, and the type check and tests of the vector generator.
 # See TestVectors/README.md.
 name: vectors
 
@@ -50,6 +50,8 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Check the types
         run: bun x tsc --noEmit
+      - name: Run the tests
+        run: bun test
       - name: Build the vector set of v0.1.0 again and compare each file, with no network
         run: |
           # A new network namespace has no network. setpriv drops root again.
