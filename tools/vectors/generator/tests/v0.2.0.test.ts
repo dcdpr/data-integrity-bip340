@@ -7,10 +7,11 @@ import pair from '../../../../TestVectors/keyPair.json';
 import unsigned from '../../../../TestVectors/unsigned.json';
 import { pinnedDocumentLoader } from '../src/contexts.ts';
 import { didKeyVerificationMethod, keyPairFromSecret, multibaseDecode, multibaseEncode } from '../src/keys.ts';
+import { verifyProofs } from '../src/proof-sets.ts';
 import { JCS, PURPOSE, RDFC, TYPE } from '../src/sets/common.ts';
 import { buildV020, signUnchecked, verifyEarlierJcs } from '../src/sets/v0.2.0.ts';
-import { PARAMETERS, bip340Signer, canonical, createProof, verifyProof } from '../src/suite.ts';
-import { type Json, concat, unhex, utf8 } from '../src/util.ts';
+import { PARAMETERS, bip340Signer, canonical, createProof, verifyProof, verifyProofOf } from '../src/suite.ts';
+import { type Json, concat, hex, unhex, utf8 } from '../src/util.ts';
 
 const loader = pinnedDocumentLoader(resolve(import.meta.dir, '../../contexts'));
 
@@ -70,12 +71,13 @@ async function readSet() {
   built ??= buildV020(loader);
   const { files, checks } = await built;
   const decoder = new TextDecoder('utf-8', { fatal: true });
-  const json = (path: string) => {
+  const text = (path: string) => {
     const file = files.find(f => f.path === path);
     if(!file) throw new Error(`missing file: ${path}`);
-    return JSON.parse(decoder.decode(file.bytes));
+    return decoder.decode(file.bytes);
   };
-  return { json, checks, manifest: json('manifest.json') };
+  const json = (path: string) => JSON.parse(text(path));
+  return { text, json, checks, manifest: json('manifest.json') };
 }
 
 test('only jcs-proof-context-removed has a different result under the earlier text', async () => {
@@ -211,3 +213,90 @@ test('the rejected single proofs fail at the stated steps', async () => {
     }
   }
 }, 60_000);
+
+for(const [tag, suite] of Object.entries({ rdfc: RDFC, jcs: JCS })) {
+  test(`${tag}: replay P1 to P4 from the exported inputs and check the changed chain`, async () => {
+    const { json, text, manifest, checks } = await readSet();
+    const { keys } = json(manifest.keys);
+    const entry = (name: string) => manifest.cases.find((c: Json) => c.id === `${tag}-${name}`);
+    const cases = ['proof-set-1', 'proof-set-2', 'proof-chain-1', 'proof-chain-2'].map(entry);
+    const chain = json(cases[3].secured);
+    const all = chain.proof;
+    const [p1, p2, p3, p4] = all;
+    expect(all).toHaveLength(4);
+    expect(p4.id).toBeUndefined();
+    const previous = [undefined, undefined, [p1.id, p2.id], p3.id];
+    // Construct the expected inputs without the generator's proof selection code.
+    const empty = { ...unsigned, proof: [] };
+    const inputs = [empty, empty, { ...unsigned, proof: [p1, p2] }, { ...unsigned, proof: [p3] }];
+    const verified = await verifyProofs(chain, loader);
+    expect(verified.checks.map(r => r.verifiedDocument)).toEqual(inputs);
+    for(const [i, c] of cases.entries()) {
+      const { create } = c;
+      expect(c).toMatchObject({ cryptosuite: suite, verified: true });
+      expect(c.proofs).toEqual(Array(i + 1).fill(true));
+      expect(create.addedTo).toBe(cases[i - 1]?.id);
+      expect(create.document).toBe(`cases/${c.id}/inputDocument.json`);
+      expect(json(create.document)).toEqual(inputs[i]);
+      expect(create.key).toBe(`key${i + 1}`);
+      const key = keys[create.key];
+      const options = json(create.options);
+      expect(options).toMatchObject({ cryptosuite: suite, verificationMethod: key.verificationMethod });
+      expect(options.previousProof).toEqual(previous[i]);
+      const aux = unhex(create.auxRand);
+      expect(aux).toEqual(sha256(utf8(`aux_rand of v0.2.0/${c.id}`)));
+      const signer = bip340Signer(new Map([[key.verificationMethod, unhex(key.secretKey)]]), aux);
+      const { proof, trace } = await createProof(inputs[i], options, signer, loader);
+      expect(proof).toEqual(all[i]);
+      expect(text(create.transformedDocument)).toBe(trace.transformedDocument);
+      expect(text(create.canonicalProofConfig)).toBe(trace.canonicalProofConfig);
+      expect(json(create.trace)).toEqual({
+        proofConfig: trace.proofConfig,
+        proofConfigHash: hex(trace.proofConfigHash),
+        transformedDocumentHash: hex(trace.transformedDocumentHash),
+        hashData: hex(trace.hashData), m: hex(trace.m), auxRand: create.auxRand,
+        proofBytes: hex(trace.proofBytes), proofValue: proof.proofValue,
+      });
+      expect(json(c.secured)).toEqual({ ...unsigned, proof: all.slice(0, i + 1) });
+    }
+
+    // With these contexts an empty list adds no RDF statements, but changes the JCS bytes.
+    for(const proof of [p1, p2]) {
+      expect((await verifyProofOf(unsigned, proof, loader)).verified).toBe(suite === RDFC);
+    }
+    const changed = entry('proof-chain-previous-changed');
+    const doc = json(changed.secured);
+    expect(changed.derivedFrom).toBe(cases[3].id);
+    expect(doc).toEqual({ ...unsigned, proof: [p1, { ...p2, created: '2025-01-01T00:00:01Z' }, p3, p4] });
+    expect(changed.verified).toBe(false);
+    expect(changed.error.step).toStartWith('Verification Function, step 3:');
+    expect(changed.proofs).toEqual([true, false, false, true]);
+    const result = await verifyProofs(doc, loader);
+    expect(result.checks.map(r => r.verified)).toEqual(changed.proofs);
+    expect(result.results.map(r => r.verified)).toEqual([true, false, false, false]);
+    expect(result.verified).toBe(false);
+    for(const label of ['V-STEP', 'V-PROOFS', 'V-CHAIN']) {
+      expect(checks.find(c => c.id === `${label}:${changed.id}`)?.ok).toBe(true);
+    }
+  }, 60_000);
+
+  test(`${tag}: missing predecessor fails lookup, not the signature over an empty list`, async () => {
+    const { json, manifest } = await readSet();
+    const entry = (name: string) => manifest.cases.find((c: Json) => c.id === `${tag}-${name}`);
+    const c = entry('previous-proof-missing');
+    expect(c.verified).toBe(false);
+    expect(c.proofs).toEqual([false]);
+    expect(c.error.step).toStartWith('Verify Proof Sets and Chains, step 3.2:');
+    const doc = json(c.secured);
+    const [proof] = doc.proof;
+    expect(doc).toEqual({ ...unsigned, proof: [proof] });
+    expect(proof.cryptosuite).toBe(suite);
+    expect(proof.previousProof).toBe(json(entry('proof-set-1').secured).proof[0].id);
+    const result = await verifyProofs(doc, loader);
+    expect(result.verified).toBe(false);
+    expect(result.checks[0].error).toBe(`PROOF_VERIFICATION_ERROR: previousProof names no proof: ${proof.previousProof}`);
+    expect(result.checks[0].trace).toEqual({});
+    expect((await verifyProofOf({ ...unsigned, proof: [] }, proof, loader)).verified).toBe(true);
+    expect((await verifyProofOf(unsigned, proof, loader)).verified).toBe(suite === RDFC);
+  }, 60_000);
+}
