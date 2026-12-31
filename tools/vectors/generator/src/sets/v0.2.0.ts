@@ -5,16 +5,22 @@
  * Build the set in memory from the definitions below. Derive the public keys from the test secret keys
  * and build the unsigned documents without reading `TestVectors/`.
  *
- * The set has the keys and the documents. It has no case yet.
+ * Each case states its expected result. The builder runs Verify Proof on the case, and a different result is a
+ * failed check, so `generate.ts` writes nothing.
  */
+import { sha256 } from '@noble/hashes/sha2.js';
 import type { DocumentLoader } from '../contexts.ts';
 import { type SetFile, jsonFile } from '../fileset.ts';
-import { keyPairFromSecret } from '../keys.ts';
-import { type Bytes, type Json, hex } from '../util.ts';
-import type { Check } from './common.ts';
+import { type KeyPair, didKeyVerificationMethod, keyPairFromSecret, multibaseEncode } from '../keys.ts';
+import { addProof, verifyProofs } from '../proof-sets.ts';
+import { bip340Signer } from '../suite.ts';
+import { type Bytes, type Json, hex, utf8 } from '../util.ts';
+import { type Check, JCS, PURPOSE, RDFC, TYPE } from './common.ts';
 
 export const SET_NAME = 'v0.2.0';
 
+const SUITES = { rdfc: RDFC, jcs: JCS };
+const CREATED = '2025-01-01T00:00:00Z';
 const V2 = 'https://www.w3.org/ns/credentials/v2';
 const EXAMPLES = 'https://www.w3.org/ns/credentials/examples/v2';
 
@@ -65,7 +71,26 @@ const DOCUMENTS: Record<string, Json> = {
   'credential-no-context': CREDENTIAL_NO_CONTEXT,
 };
 
+/** What a case signs, and how. The defaults give the base case: the credential, signed with `key1`. */
+type CreateCase = {
+  purpose: string;
+  /** The name of a document in `DOCUMENTS`. */
+  document?: string;
+  key?: string;
+  /** Repeat this byte 32 times (00 in the base case). Otherwise use SHA-256 of `aux_rand of v0.2.0/<case-id>`. */
+  aux?: number;
+  /** Proof options to add or replace. The value `undefined` removes one. */
+  options?: Json;
+};
+
 export type BuiltV020 = { files: SetFile[]; checks: Check[]; cases: Json[] };
+
+const auxOf = (id: string, fill?: number): Bytes =>
+  fill === undefined ? sha256(utf8(`aux_rand of ${SET_NAME}/${id}`)) : new Uint8Array(32).fill(fill);
+
+/** The verification method of a key pair, with another first byte in the 33-byte public key data. */
+const withFirstByte = (key: KeyPair, byte: number): string =>
+  didKeyVerificationMethod(multibaseEncode(Uint8Array.of(0xe7, 0x01, byte, ...key.publicKey.slice(1))));
 
 export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV020> {
   const files: SetFile[] = [];
@@ -75,9 +100,11 @@ export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV0
   const check = (ok: boolean, id: string, detail: string) => { checks.push({ ok, id, detail }); };
 
   // ---- Keys and documents.
+  const keys: Record<string, KeyPair> = {};
   const keyFile: Json = {};
   for(const [name, def] of Object.entries(KEYS)) {
     const k = keyPairFromSecret(def.secretKeyMultibase);
+    keys[name] = k;
     const publicKey = hex(k.publicKey);
     check(k.evenY === def.evenY, `K-PARITY:${name}`, `public key ${publicKey}: expected ${def.evenY ? 'even' : 'odd'} Y, got ${k.evenY ? 'even' : 'odd'} Y`);
     keyFile[name] = {
@@ -91,6 +118,91 @@ export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV0
   }
   out('keys.json', jsonFile({ note: 'Test keys. Each secret key is public. Do not use these keys for another purpose.', keys: keyFile }));
   for(const [name, value] of Object.entries(DOCUMENTS)) out(`documents/${name}.json`, jsonFile(value));
+
+  for(const [tag, suite] of Object.entries(SUITES)) {
+    /** Proof options in the member order of the `v0.1.0` vectors. JSON drops the `undefined` members. */
+    const optionsOf = (overrides: Json, key = 'key1'): Json => {
+      // Reserve the position of id, then omit undefined members before signing, not just when writing JSON.
+      const options: Json = {
+        type: TYPE, id: undefined, cryptosuite: suite, created: CREATED,
+        verificationMethod: keys[key].verificationMethod, proofPurpose: PURPOSE, ...overrides,
+      };
+      for(const name of Object.keys(options)) {
+        if(options[name] === undefined) delete options[name];
+      }
+      return options;
+    };
+
+    /** Add a case to the manifest, and compare its expected result with Verify Proof. */
+    const addCase = async (name: string, purpose: string, document: Json, origin: Json) => {
+      const id = `${tag}-${name}`;
+      const path = `cases/${id}/secured.json`;
+      out(path, jsonFile(document));
+      const result = await verifyProofs(document, documentLoader);
+      check(result.verified, `V-RESULT:${id}`, `Verify Proof gives ${result.verified}`);
+      cases.push({ id, cryptosuite: suite, purpose, secured: path, ...origin, verified: true });
+    };
+
+    /** Run Create Proof and record its inputs and intermediate values. */
+    const create = async (name: string, c: CreateCase) => {
+      const { document = 'credential', key = 'key1' } = c;
+      const id = `${tag}-${name}`;
+      const dir = `cases/${id}`;
+      const options = optionsOf(c.options, key);
+      const auxRand = auxOf(id, c.aux);
+      const signer = bip340Signer(new Map([[options.verificationMethod, keys[key].secretKey]]), auxRand);
+      const { proof, trace, securedDocument } = await addProof(DOCUMENTS[document], options, signer, documentLoader);
+      out(`${dir}/options.json`, jsonFile(options));
+      // The .txt files hold exactly the bytes that are hashed.
+      out(`${dir}/transformedDocument.txt`, utf8(trace.transformedDocument));
+      out(`${dir}/canonicalProofConfig.txt`, utf8(trace.canonicalProofConfig));
+      out(`${dir}/trace.json`, jsonFile({
+        proofConfig: trace.proofConfig,
+        proofConfigHash: hex(trace.proofConfigHash),
+        transformedDocumentHash: hex(trace.transformedDocumentHash),
+        hashData: hex(trace.hashData),
+        m: hex(trace.m),
+        auxRand: hex(auxRand),
+        proofBytes: hex(trace.proofBytes),
+        proofValue: proof.proofValue,
+      }));
+      await addCase(name, c.purpose, securedDocument, { create: {
+        document: `documents/${document}.json`,
+        options: `${dir}/options.json`,
+        transformedDocument: `${dir}/transformedDocument.txt`,
+        canonicalProofConfig: `${dir}/canonicalProofConfig.txt`,
+        trace: `${dir}/trace.json`,
+        key,
+        auxRand: hex(auxRand),
+      } });
+    };
+
+    // ---- Single proofs.
+    await create('even-key', {
+      aux: 0x00,
+      purpose: 'The base case. The public key has an even Y coordinate, and aux_rand is 32 bytes of 00.',
+    });
+    await create('odd-key', {
+      key: 'key2', aux: 0xff,
+      purpose: 'The public key has an odd Y coordinate, and aux_rand is 32 bytes of FF.',
+    });
+    await create('no-created', {
+      options: { created: undefined },
+      purpose: 'The proof options have no created member.',
+    });
+    await create('non-ascii', {
+      document: 'credential-non-ascii', key: 'key2',
+      purpose: 'The document has text that is not ASCII. The hash input is the UTF-8 encoding of the canonical text, with no Unicode normalization.',
+    });
+    await create('parity-byte', {
+      key: 'key2', options: { verificationMethod: withFirstByte(keys.key2, 0x02) },
+      purpose: 'The public key data of key2 starts with 03, but the verification method gives it with 02. The Verification Function uses only the last 32 bytes, so the proof verifies. Three key pairs of the v0.1.0 vectors have the same mismatch.',
+    });
+    await create('minimal', {
+      document: 'credential-minimal',
+      purpose: 'A document with one context.',
+    });
+  }
 
   out('manifest.json', jsonFile({
     set: SET_NAME,
