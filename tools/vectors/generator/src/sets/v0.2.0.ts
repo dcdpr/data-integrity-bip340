@@ -65,13 +65,12 @@ const DOCUMENTS: Record<string, Json> = {
   'credential-no-context': CREDENTIAL_NO_CONTEXT,
 };
 
-export type BuiltV020 = { files: SetFile[]; checks: Check[]; cases: Json[]; signatures: number };
+export type BuiltV020 = { files: SetFile[]; checks: Check[]; cases: Json[] };
 
 export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV020> {
   const files: SetFile[] = [];
   const checks: Check[] = [];
   const cases: Json[] = [];
-  const signatures = 0;
   const out = (path: string, bytes: Bytes) => { files.push({ path, bytes, cls: 'generated' }); };
   const check = (ok: boolean, id: string, detail: string) => { checks.push({ ok, id, detail }); };
 
@@ -99,5 +98,5 @@ export async function buildV020(documentLoader: DocumentLoader): Promise<BuiltV0
     keys: 'keys.json',
     cases,
   }));
-  return { files, checks, cases, signatures };
+  return { files, checks, cases };
 }
